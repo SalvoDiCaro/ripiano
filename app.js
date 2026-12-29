@@ -1203,7 +1203,7 @@ function showCard(show, sm, right) {
   return fx(h('div', { class: 'card' + (cov ? ' sc-card' : '') + (held ? ' x-held' : ''), 'data-flip': show.id }, cov,
     h('button', { class: 'main', onclick: () => openSheet({ type: 'show', id: show.id }), 'aria-label': 'Apri ' + show.title },
       h('span', { class: 't' }, show.title), right.meta,
-      h('span', { class: 'm num where' }, sm.last ? ['Sei arrivato a ', h('strong', {}, code(sm.last)), ' · '] : null, progLine(sm, show)),
+      h('span', { class: 'm num where' }, sm.last && !sm.next ? ['Sei arrivato a ', h('strong', {}, code(sm.last)), ' · '] : null, progLine(sm, show)), // con un "Prossimo" in vista, dire dove sei arrivato è una ripetizione
       fxProg(h('span', { class: 'prog', role: 'img', 'aria-label': sm.pct + '% visto' }, h('span', { style: 'width:' + sm.pct + '%' })), show.id, sm.pct / 100)),
     right.action || null), hk, 'fx-held', 'fx-woke');
 }
@@ -1219,7 +1219,7 @@ function viewVedere(root) {
   vedOrder = new Map(rows.map((r, i) => [r.s.id, { i, g: grp(r) }]));
   const started = rows.filter(r => vedOrder.get(r.s.id).g), fresh = rows.filter(r => !vedOrder.get(r.s.id).g);
   const card = r => showCard(r.s, r.sm, {
-    meta: h('span', { class: 'm' }, 'Prossimo ', h('strong', {}, code(r.sm.next)), r.sm.next.date ? ' · uscito il ' + fmtDate(r.sm.next.date) : '', r.sm.todo.length > 1 ? ' · altri ' + (r.sm.todo.length - 1) + ' da vedere' : ' · ultimo uscito'),
+    meta: h('span', { class: 'm' }, 'Prossimo ', h('strong', {}, code(r.sm.next)), r.sm.next.date ? ' · uscito il ' + fmtDate(r.sm.next.date) : '', r.sm.todo.length > 1 ? ' · ' + r.sm.todo.length + ' da vedere' : ' · ultimo uscito'),
     action: fx(h('button', { class: 'check', 'aria-label': 'Segna visto ' + code(r.sm.next) + ' di ' + r.s.title, onclick: () => withUndo(r.s, c => setSeen(c, r.sm.next.s, r.sm.next.e, true), r.s.title + ' ' + code(r.sm.next) + ' visto') }, CHECK(), h('span', {}, 'S' + r.sm.next.s + 'E' + r.sm.next.e)), 'check:' + r.s.id, 'fx-check', '')
   });
   root.append(h('div', { class: 'bar' }, h('button', { class: 'btn', style: 'flex:1', onclick: () => openSheet({ type: 'add' }) }, '+ Aggiungi una serie')));

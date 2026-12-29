@@ -119,7 +119,7 @@
   // ---------- immagini vere sopra le copertine ----------
   const ART = ls.get('art2') || {};            // 'tipo:id' -> indirizzo ('' = cercata, non trovata)
   let artDirty = 0;
-  if (ls.get('artv') !== 3) { for (const k in ART) if (k.startsWith('games:') && !ART[k]) delete ART[k]; ls.set('artv', 3); ls.set('art2', ART); }
+  if (ls.get('artv') !== 4) { for (const k in ART) if (k.startsWith('games:')) delete ART[k]; ls.set('artv', 4); ls.set('art2', ART); }
   function artSave() { clearTimeout(artDirty); artDirty = setTimeout(() => { const k = Object.keys(ART); if (k.length > 4000) for (const x of k.slice(0, k.length - 4000)) delete ART[x]; ls.set('art2', ART); }, 1500); }
   const okImg = u => typeof u === 'string' && /^https:\/\/(upload\.wikimedia\.org|thumb\.wikimedia\.org|commons\.wikimedia\.org|static\.tvmaze\.com)\//.test(u);
   function paint(el, url) {
@@ -199,26 +199,28 @@
     const p = d && d.query && d.query.pages ? Object.values(d.query.pages)[0] : null;
     return p && p.thumbnail && okImg(p.thumbnail.source) ? p.thumbnail.source : '';
   }
-  async function wikiByName(name) {
-    const d = await getJSON('https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=5&gsrsearch=' + encodeURIComponent('intitle:"' + name.replace(/"/g, '') + '" game') + '&prop=pageimages|description&piprop=thumbnail&pithumbsize=240&pilicense=any');
+  async function wikiByName(name, lang, word) {
+    const d = await getJSON('https://' + lang + '.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=5&gsrsearch=' + encodeURIComponent('intitle:"' + name.replace(/"/g, '') + '" ' + word) + '&prop=pageimages|description&piprop=thumbnail&pithumbsize=240&pilicense=any');
     const n = gnorm(name), n0 = gnorm(name.split(/[:\u2013(]/)[0]);
     const ps = Object.values((d && d.query && d.query.pages) || {}).sort((a, b) => a.index - b.index);
     for (const p of ps) {
       const t = gnorm(String(p.title).replace(/\s*\([^)]*\)\s*$/, '')), desc = String(p.description || '');
-      if ((t === n || (n0.length >= 5 && t === n0)) && GAMEW.test(desc + ' ' + p.title) && !/video game/i.test(desc) && p.thumbnail && okImg(p.thumbnail.source)) return p.thumbnail.source;
+      if ((t === n || (n0.length >= 5 && t === n0)) && GAMEW.test(desc + ' ' + p.title) && !/video ?game|videospiel|computerspiel/i.test(desc) && p.thumbnail && okImg(p.thumbnail.source)) return p.thumbnail.source;
     }
     return '';
   }
   async function commonsByName(name) {
     const n = gnorm(name.split(/[:\u2013(]/)[0]); if (n.length < 4) return '';
-    const d = await getJSON('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=' + encodeURIComponent('"' + name.split(/[:\u2013(]/)[0].replace(/"/g, '').trim() + '" game filetype:bitmap') + '&prop=imageinfo&iiprop=url|mime&iiurlwidth=240');
+    const d = await getJSON('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=' + encodeURIComponent('"' + name.split(/[:\u2013(]/)[0].replace(/"/g, '').trim() + '" game filetype:bitmap') + '&prop=imageinfo|categories&iiprop=url|mime&iiurlwidth=240&cllimit=500&clshow=!hidden');
     const ps = Object.values((d && d.query && d.query.pages) || {}).sort((a, b) => a.index - b.index);
-    const strong = n.includes(' ') || n.length >= 9; // un nome corto e comune deve avere accanto una parola da gioco
+    // la foto deve parlare di un gioco: una parola da gioco nel nome del file o in una categoria, oppure una categoria col nome del gioco
+    const GW = /\b(game|games|spiel|spiele|brettspiel|kartenspiel|board|boardgame|boardgames|jeu|jeux|gioco|giochi|juego|card game|tabletop|meeple|meeples|spel)\b/;
     for (const p of ps) {
       const f = gnorm(String(p.title).replace(/^File:/, '').replace(/\.[a-z0-9]+$/i, '')), ii = p.imageinfo && p.imageinfo[0];
       if (!ii || !/^image\/(jpeg|png|webp)$/.test(ii.mime || '') || !okImg(ii.thumburl)) continue;
       if (!f.includes(n)) continue;
-      if (!strong && !/\b(game|games|spiel|brettspiel|board|boardgame|jeu|gioco|juego|card|cards|box|spel)\b/.test(f)) continue;
+      const cats = (p.categories || []).map(c => gnorm(String(c.title).replace(/^Category:/, '')));
+      if (!GW.test(f) && !cats.some(c => GW.test(c) || c === n || c.replace(/ (board |card )?(game|spiel)$/, '') === n)) continue;
       return ii.thumburl;
     }
     return '';
@@ -233,7 +235,8 @@
         const m = await gamesArt();
         if (m.img[id]) url = 'https://commons.wikimedia.org/wiki/Special:FilePath/' + m.img[id] + '?width=240';
         for (const [l, t] of (m.wl[id] || []).slice(0, 5)) { if (url) break; url = await wikiThumb(l, t); }
-        if (!url && name && !(m.wl[id] || []).some(x => x[0] === 'en')) url = await wikiByName(name);
+        if (!url && name && !(m.wl[id] || []).some(x => x[0] === 'en')) url = await wikiByName(name, 'en', 'game');
+        if (!url && name && !(m.wl[id] || []).some(x => x[0] === 'de')) url = await wikiByName(name, 'de', 'Spiel');
         if (!url && name) url = await commonsByName(name);
       } catch (e) { fail = true; }
       if (fail) { gq.seen.delete(key); await new Promise(r => setTimeout(r, 3000)); continue; } // rete assente: si riprova quando torna in vista

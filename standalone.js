@@ -119,6 +119,7 @@
   // ---------- immagini vere sopra le copertine ----------
   const ART = ls.get('art2') || {};            // 'tipo:id' -> indirizzo ('' = cercata, non trovata)
   let artDirty = 0;
+  if (ls.get('artv') !== 3) { for (const k in ART) if (k.startsWith('games:') && !ART[k]) delete ART[k]; ls.set('artv', 3); ls.set('art2', ART); }
   function artSave() { clearTimeout(artDirty); artDirty = setTimeout(() => { const k = Object.keys(ART); if (k.length > 4000) for (const x of k.slice(0, k.length - 4000)) delete ART[x]; ls.set('art2', ART); }, 1500); }
   const okImg = u => typeof u === 'string' && /^https:\/\/(upload\.wikimedia\.org|thumb\.wikimedia\.org|commons\.wikimedia\.org|static\.tvmaze\.com)\//.test(u);
   function paint(el, url) {
@@ -167,17 +168,79 @@
     wait.b2 = false;
     if (wait.ti.size) wait.t2 = setTimeout(flushPages, 600);
   }
+  // ---------- immagini dei giochi ----------
+  // In ordine: foto libera di Wikidata (Commons); immagine della voce di Wikipedia in una delle lingue collegate al gioco;
+  // voce di Wikipedia trovata col nome (solo se la descrizione dice che è un gioco); foto su Wikimedia Commons trovata col nome
+  // (scatola, tabellone o componenti). Una ricerca alla volta, solo per le copertine in vista; il risultato resta in memoria.
+  const WL = ['en', 'it', 'de', 'fr', 'es', 'nl', 'pl', 'ja', 'ru'];
   let gamesP = null;
   function gamesArt() {
     if (gamesP) return gamesP;
-    const c = ls.get('gart');
-    if (c && c.t && Date.now() - c.t < 30 * 864e5 && c.img && c.en) return (gamesP = Promise.resolve(c));
-    gamesP = sparql('SELECT ?id ?img ?en WHERE { ?g wdt:P2339 ?id. OPTIONAL { ?g wdt:P18 ?img } OPTIONAL { ?a schema:about ?g; schema:isPartOf <https://en.wikipedia.org/>; schema:name ?en } FILTER(BOUND(?img) || BOUND(?en)) }').then(rows => {
-      const m = { t: Date.now(), img: {}, en: {} };
-      for (const b of rows) { const id = val(b, 'id'), f = val(b, 'img').split('Special:FilePath/')[1]; if (f && !m.img[id]) m.img[id] = f; if (val(b, 'en') && !m.en[id]) m.en[id] = val(b, 'en'); }
-      ls.set('gart', m); return m;
-    }).catch(() => { gamesP = null; return c && c.img ? c : { img: {}, en: {} }; });
+    const c = ls.get('gart2');
+    if (c && c.t && Date.now() - c.t < 30 * 864e5 && c.img && c.wl) return (gamesP = Promise.resolve(c));
+    const empty = { img: {}, wl: {} };
+    gamesP = Promise.all([
+      sparql('SELECT ?id ?img WHERE { ?g wdt:P2339 ?id; wdt:P18 ?img }').catch(() => []),
+      sparql('SELECT ?id ?w ?t WHERE { ?g wdt:P2339 ?id. ?a schema:about ?g; schema:isPartOf ?w; schema:name ?t. FILTER(?w IN (' + WL.map(l => '<https://' + l + '.wikipedia.org/>').join(',') + ')) }').catch(() => [])
+    ]).then(([imgs, links]) => {
+      if (!imgs.length && !links.length) { gamesP = null; return c && c.img && c.wl ? c : empty; }
+      const m = { t: Date.now(), img: {}, wl: {} };
+      for (const b of imgs) { const id = val(b, 'id'), f = val(b, 'img').split('Special:FilePath/')[1]; if (f && !m.img[id]) m.img[id] = f; }
+      for (const b of links) { const id = val(b, 'id'), l = (val(b, 'w').match(/\/\/([a-z]+)\./) || [])[1], t = val(b, 't'); if (l && t) (m.wl[id] = m.wl[id] || []).push([l, t]); }
+      for (const id in m.wl) m.wl[id].sort((x, y) => WL.indexOf(x[0]) - WL.indexOf(y[0]));
+      ls.set('gart2', m); return m;
+    });
     return gamesP;
+  }
+  const gnorm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const GAMEW = /\b(game|gioco|spiel|jeu|juego|spel|gra)\b/i;
+  async function wikiThumb(lang, title) {
+    const d = await getJSON('https://' + lang + '.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=240&pilicense=any&titles=' + encodeURIComponent(title));
+    const p = d && d.query && d.query.pages ? Object.values(d.query.pages)[0] : null;
+    return p && p.thumbnail && okImg(p.thumbnail.source) ? p.thumbnail.source : '';
+  }
+  async function wikiByName(name) {
+    const d = await getJSON('https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=5&gsrsearch=' + encodeURIComponent('intitle:"' + name.replace(/"/g, '') + '" game') + '&prop=pageimages|description&piprop=thumbnail&pithumbsize=240&pilicense=any');
+    const n = gnorm(name), n0 = gnorm(name.split(/[:\u2013(]/)[0]);
+    const ps = Object.values((d && d.query && d.query.pages) || {}).sort((a, b) => a.index - b.index);
+    for (const p of ps) {
+      const t = gnorm(String(p.title).replace(/\s*\([^)]*\)\s*$/, '')), desc = String(p.description || '');
+      if ((t === n || (n0.length >= 5 && t === n0)) && GAMEW.test(desc + ' ' + p.title) && !/video game/i.test(desc) && p.thumbnail && okImg(p.thumbnail.source)) return p.thumbnail.source;
+    }
+    return '';
+  }
+  async function commonsByName(name) {
+    const n = gnorm(name.split(/[:\u2013(]/)[0]); if (n.length < 4) return '';
+    const d = await getJSON('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=' + encodeURIComponent('"' + name.split(/[:\u2013(]/)[0].replace(/"/g, '').trim() + '" game filetype:bitmap') + '&prop=imageinfo&iiprop=url|mime&iiurlwidth=240');
+    const ps = Object.values((d && d.query && d.query.pages) || {}).sort((a, b) => a.index - b.index);
+    const strong = n.includes(' ') || n.length >= 9; // un nome corto e comune deve avere accanto una parola da gioco
+    for (const p of ps) {
+      const f = gnorm(String(p.title).replace(/^File:/, '').replace(/\.[a-z0-9]+$/i, '')), ii = p.imageinfo && p.imageinfo[0];
+      if (!ii || !/^image\/(jpeg|png|webp)$/.test(ii.mime || '') || !okImg(ii.thumburl)) continue;
+      if (!f.includes(n)) continue;
+      if (!strong && !/\b(game|games|spiel|brettspiel|board|boardgame|jeu|gioco|juego|card|cards|box|spel)\b/.test(f)) continue;
+      return ii.thumburl;
+    }
+    return '';
+  }
+  const gq = { list: [], run: 0, seen: new Set() };
+  function askGame(id, key, name) { if (gq.seen.has(key)) return; gq.seen.add(key); gq.list.push([id, key, name]); gameRun(); }
+  async function gameRun() {
+    if (gq.run >= 2) return; gq.run++;
+    while (gq.list.length) {
+      const [id, key, name] = gq.list.shift(); let url = '', fail = false;
+      try {
+        const m = await gamesArt();
+        if (m.img[id]) url = 'https://commons.wikimedia.org/wiki/Special:FilePath/' + m.img[id] + '?width=240';
+        for (const [l, t] of (m.wl[id] || []).slice(0, 5)) { if (url) break; url = await wikiThumb(l, t); }
+        if (!url && name && !(m.wl[id] || []).some(x => x[0] === 'en')) url = await wikiByName(name);
+        if (!url && name) url = await commonsByName(name);
+      } catch (e) { fail = true; }
+      if (fail) { gq.seen.delete(key); await new Promise(r => setTimeout(r, 3000)); continue; } // rete assente: si riprova quando torna in vista
+      ART[key] = url; artSave(); if (url) repaint();
+      await new Promise(r => setTimeout(r, 120));
+    }
+    gq.run--;
   }
   // serie: locandina da TVmaze cercata con l'id IMDb, una richiesta alla volta (limite del servizio); se manca, Wikipedia
   const tvq = { list: [], busy: false, seen: new Map() };
@@ -210,7 +273,7 @@
     }
     if (ART[key]) return paint(el, ART[key]);
     if (ART[key] === '') return;
-    if (kind === 'games') { gamesArt().then(m => { const f = m.img[id]; if (f) { ART[key] = 'https://commons.wikimedia.org/wiki/Special:FilePath/' + f + '?width=240'; artSave(); if (el.isConnected) paint(el, ART[key]); } else if (m.en[id]) askPage(m.en[id], key); }); return; }
+    if (kind === 'games') { askGame(id, key, el.dataset.t || ''); return; }
     if (isImdb(id)) { if (kind === 'series') askTv(id, key); else askImdb(id, key); }
   }
   const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); want(e.target); } }, { rootMargin: '300px' }) : null;
@@ -222,7 +285,7 @@
   scan(document.body);
 
   // ---------- copia dei dati (esporta e ripristina) ----------
-  const SKIP = ['art2', 'gart', 'space'];
+  const SKIP = ['art2', 'gart', 'gart2', 'artv', 'space'];
   function dump() { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(KEY) && !SKIP.includes(k.slice(KEY.length))) o[k.slice(KEY.length)] = localStorage.getItem(k); } return { app: 'ripiano', v: 1, at: new Date().toISOString(), data: o }; }
   function sheetDati(body) {
     $('sheet-title').textContent = 'Dati e condivisione';

@@ -1,0 +1,314 @@
+/* stili dei moduli aggiuntivi: sezioni separate per extra, numeri, importa */
+
+/* === numeri === */
+/* Pulsante in testata, accanto allo stato di sincronizzazione */
+#numeri-btn{flex:none;width:44px;height:44px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);border:1.5px solid var(--line);background:transparent;transition:transform .12s,background .15s,color .15s}
+#numeri-btn svg{width:22px;height:22px}
+#numeri-btn:active{background:var(--tint);color:var(--ink);transform:scale(.95)}
+.brand:has(#numeri-btn) h1{margin-right:auto}
+/* Dentro lo sheet ogni scheda prende il colore del suo mondo */
+.nm{display:flex;flex-direction:column;gap:14px;min-width:0;--tint:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+.nm[data-t="serie"]{--accent:var(--tv)}.nm[data-t="film"]{--accent:var(--film)}.nm[data-t="giochi"]{--accent:var(--game)}
+.nm-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 0 var(--line);padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.nm-card h3{margin:0;font:700 12px/1.2 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.nm-card h4{margin:6px 0 0;font:700 13px/1.2 var(--body);color:var(--ink)}
+.nm-card .btn{align-self:flex-start;white-space:normal;text-align:left}
+.nm-hero{background:var(--tint);border-color:transparent;border-left:4px solid var(--accent);box-shadow:none;padding:16px 16px 16px 14px}
+.nm-hero h3{color:var(--ink)}
+.nm-big{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;min-width:0}
+.nm-big strong{font:800 60px/1 var(--display);letter-spacing:-.03em;color:var(--accent)}
+.nm-big.sm strong{font-size:42px}
+.nm-big.word strong{font-size:32px;letter-spacing:-.02em;overflow-wrap:anywhere}
+.nm-big span{font:600 15px/1.25 var(--body)}
+.nm-say{margin:0;font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+.nm-say strong{font-weight:700}
+.nm-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px}
+.nm-tile{background:var(--sunk);border-radius:12px;padding:10px 10px 9px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.nm-hero .nm-tile{background:var(--surface)}
+.nm-tile strong{font:800 26px/1 var(--display);letter-spacing:-.01em}
+.nm-tile span{font-size:12px;line-height:1.25;font-weight:600;color:var(--muted)}
+/* Colonne (SVG) */
+.nm-viz{min-width:0}
+.nm-cols{display:block;width:100%;height:auto;overflow:visible}
+.nm-cols .ax{stroke:var(--line);stroke-width:1}
+.nm-cols .c{fill:color-mix(in srgb,var(--accent) 55%,var(--surface))}
+.nm-cols .c.max{fill:var(--accent)}
+.nm-cols text{font:600 11px var(--body);fill:var(--muted);text-anchor:middle;font-variant-numeric:tabular-nums}
+.nm-cols .v{fill:var(--ink);font-weight:700}
+.nm-det summary{display:inline-flex;align-items:center;min-height:44px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;text-decoration:underline;text-underline-offset:3px;list-style:none}
+.nm-det summary::-webkit-details-marker{display:none}
+.nm-det{margin-bottom:-8px}
+.nm-det ul{margin:0 0 10px;padding-left:18px;font-size:13px;color:var(--muted);columns:2;column-gap:24px}
+/* Barre orizzontali */
+.nm-hbars{display:flex;flex-direction:column;gap:9px}
+.nm-hb{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr) auto;align-items:center;gap:8px;font-size:14px}
+.nm-hb .l{font-weight:600;line-height:1.2;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.nm-hb .tr{height:12px;border-radius:6px;background:var(--sunk);overflow:hidden}
+.nm-hb i{display:block;height:100%;border-radius:6px;background:color-mix(in srgb,var(--accent) 55%,var(--surface))}
+.nm-hb i.max{background:var(--accent)}
+.nm-hb .v{min-width:30px;text-align:right;font-weight:700}
+/* Barra segmentata: la legenda dice sempre nome, numero e quota */
+.nm-split .sb{display:flex;align-items:stretch;gap:2px;height:14px;border-radius:7px;overflow:hidden}
+.nm-split ul{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.nm-split li{display:grid;grid-template-columns:12px minmax(0,1fr) auto 42px;gap:8px;align-items:center;font-size:14px}
+.nm-split li i{width:12px;height:12px;border-radius:4px}
+.nm-split li small{color:var(--muted);text-align:right;font-size:12px}
+.nm-split i.a{background:var(--ok)}
+.nm-split i.b{background:color-mix(in srgb,var(--ok) 45%,var(--surface))}
+.nm-split i.c{background:var(--accent)}
+.nm-split i.d{background:var(--warn)}
+.nm-split i.e{background:var(--edge)}
+.nm-split i.f{background:var(--sunk);box-shadow:inset 0 0 0 1.5px var(--edge)}
+/* Anello */
+.nm-rrow{display:flex;align-items:center;gap:14px}
+.nm-rrow>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.nm-ring{flex:none;width:104px;height:104px}
+.nm-ring circle{fill:none;stroke-width:12}
+.nm-ring .bg{stroke:var(--sunk)}
+.nm-ring .fg{stroke:var(--accent)}
+.nm-ring .t{font:800 24px var(--display);fill:var(--ink);text-anchor:middle;font-variant-numeric:tabular-nums}
+/* Mappa di calore mensile */
+.nm-heat{display:grid;grid-template-columns:auto repeat(12,minmax(0,1fr));gap:3px;align-items:center;font-size:10px}
+.nm-heat .hm{text-align:center;color:var(--muted);font-weight:700}
+.nm-heat .hl{font-size:12px;font-weight:600;padding-right:5px;white-space:nowrap}
+.nm-heat .hc{aspect-ratio:1;min-width:0;border-radius:5px;background:var(--sunk);display:flex;align-items:center;justify-content:center;font-weight:700;overflow:hidden}
+.nm-heat .l1{background:color-mix(in srgb,var(--accent) 16%,var(--sunk))}
+.nm-heat .l2{background:color-mix(in srgb,var(--accent) 38%,var(--sunk))}
+.nm-heat .l3{background:color-mix(in srgb,var(--accent) 80%,var(--sunk));color:var(--on)}
+.nm-heat .l4{background:var(--accent);color:var(--on)}
+/* Elenchi e traguardi */
+.nm-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.nm-list li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px;min-width:0}
+.nm-list li:first-child{border-top:0;padding-top:0}
+.nm-list li>span{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600;line-height:1.3}
+.nm-list li>span strong{font-weight:700}
+.nm-list small{flex:none;color:var(--muted);font-size:12px}
+.nm-list .vote{width:34px;height:34px;font-size:14px;line-height:34px}
+.nm-goals{display:flex;flex-direction:column;gap:12px}
+.nm-goal .gt{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:15px}
+.nm-goal .gt strong{font:800 20px/1 var(--display)}
+.nm-goal .gt .pill{margin-left:auto}
+.nm-goal .prog{height:8px;border-radius:4px;margin:7px 0 4px}
+.nm-goal .prog span{border-radius:4px}
+/* Attesa del catalogo e stato vuoto */
+.nm-sk{display:flex;flex-direction:column;gap:10px;border-radius:8px}
+.nm-sk .sk-l{height:12px}
+.nm-deco{width:120px;height:48px}
+.nm-deco rect{fill:none;stroke:var(--edge);stroke-width:1.5;stroke-dasharray:3 3}
+.nm-deco rect.on{fill:var(--accent);stroke:var(--accent);stroke-dasharray:none}
+/* Pulsante in testata con etichetta: al primo avvio si capisce che cosa apre */
+#numeri-btn{width:auto;padding:0 10px 0 8px;gap:5px;font:700 12px/1 var(--body)}
+.brand:has(#numeri-btn) .sync{max-width:40%}
+.brand:has(#numeri-btn) #sync[data-s="err"],.brand:has(#numeri-btn) #sync[data-s="full"],.brand:has(#numeri-btn) #sync[data-s="rej"]{max-width:46%}
+/* Schede su una riga che scorre, come i filtri delle collezioni */
+.nm-tabs{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:3px 16px;scrollbar-width:none;overscroll-behavior-x:contain}
+.nm-tabs::-webkit-scrollbar{display:none}
+.nm-tabs .chip{flex:none;white-space:nowrap}
+/* Titoli di scheda con lo stesso trattino dei titoli di gruppo dell'app */
+.nm-card h3{display:flex;align-items:center;gap:8px}
+.nm-card h3::before{content:"";flex:none;width:14px;height:3px;border-radius:2px;background:var(--accent)}
+/* Mappa di calore: numeri da 11px, sempre scuro su chiaro o chiaro su pieno (contrasto AA nei due temi) */
+.nm-heat{font-size:11px}
+.nm-heat .hc{color:var(--ink)}
+.nm-heat .l3{background:var(--accent);color:var(--on)}
+.nm-heat .l4{background:color-mix(in srgb,var(--accent) 80%,var(--ink));color:var(--on)}
+/* Movimento (numeri.js, animate): ogni scheda si disegna una volta sola, quando entra in vista. Curve e durate sono i token di motion.css.
+   Deroga dichiarata: stroke-dasharray dell'anello (un solo arco, una volta). Con il movimento ridotto numeri.js non mette nessuna di queste classi. */
+.nm-hold .nm-cols .c,.nm-in .nm-cols .c{transform-box:fill-box;transform-origin:50% 100%}
+.nm-hold .nm-hb i,.nm-in .nm-hb i,.nm-hold .nm-split .sb,.nm-in .nm-split .sb{transform-origin:0 50%}
+.nm-hold .nm-cols .c{transform:scaleY(0)}
+.nm-hold .nm-hb i,.nm-hold .nm-split .sb,.nm-hold .nm-goal .prog span{transform:scaleX(0)}
+.nm-hold .nm-ring .fg{stroke-dasharray:0 var(--c)}
+.nm-hold .nm-cols .v,.nm-hold .nm-hb .v,.nm-hold .nm-heat .hc,.nm-hold .nm-split li{opacity:0}
+.nm-card.nm-rise.nm-in{animation:card-in 380ms var(--e-out) var(--fx-d,0ms) backwards}
+.nm-in .nm-cols .c{animation:nm-grow var(--d3) var(--e-out) backwards;animation-delay:calc(var(--fx-d,0ms) + 120ms + var(--i,0)*34ms)}
+.nm-in .nm-cols .v{animation:fx-fade-in var(--t-2) linear backwards;animation-delay:calc(var(--fx-d,0ms) + 460ms)}
+.nm-in .nm-hb i{animation:nm-wide var(--d3) var(--e-out) backwards;animation-delay:calc(var(--fx-d,0ms) + 120ms + var(--i,0)*40ms)}
+.nm-in .nm-hb .v{animation:fx-fade-in var(--t-2) linear backwards;animation-delay:calc(var(--fx-d,0ms) + 380ms + var(--i,0)*40ms)}
+.nm-in .nm-split .sb{animation:nm-wide var(--t-4) var(--e-out) backwards;animation-delay:calc(var(--fx-d,0ms) + 120ms)}
+.nm-in .nm-split li{animation:fx-roll var(--t-3) var(--e-out) backwards;animation-delay:calc(var(--fx-d,0ms) + 260ms)}
+.nm-in .nm-split li:nth-child(2){animation-delay:calc(var(--fx-d,0ms) + 310ms)}
+.nm-in .nm-split li:nth-child(n+3){animation-delay:calc(var(--fx-d,0ms) + 360ms)}
+.nm-in .nm-ring .fg{animation:nm-ring 700ms var(--e-out) backwards;animation-delay:calc(var(--fx-d,0ms) + 120ms)}
+.nm-in .nm-goal .prog span{--fx-from:0;transform-origin:0 50%;animation:nm-wide var(--t-4) var(--e-out) backwards;animation-delay:calc(var(--fx-d,0ms) + 160ms)}
+.nm-in .nm-heat .hc{animation:nm-cell var(--t-3) var(--e-out) backwards;animation-delay:calc(var(--fx-d,0ms) + 120ms + var(--hi,0)*22ms)}
+.nm-heat .hc:nth-child(13n+3){--hi:1}.nm-heat .hc:nth-child(13n+4){--hi:2}.nm-heat .hc:nth-child(13n+5){--hi:3}.nm-heat .hc:nth-child(13n+6){--hi:4}
+.nm-heat .hc:nth-child(13n+7){--hi:5}.nm-heat .hc:nth-child(13n+8){--hi:6}.nm-heat .hc:nth-child(13n+9){--hi:7}.nm-heat .hc:nth-child(13n+10){--hi:8}
+.nm-heat .hc:nth-child(13n+11){--hi:9}.nm-heat .hc:nth-child(13n+12){--hi:10}.nm-heat .hc:nth-child(13n+13){--hi:11}
+.nm-hero.nm-in .nm-tile{animation:fx-pop var(--t-3) var(--e-spring) backwards,fx-fade-in var(--t-1) linear backwards;animation-delay:calc(var(--fx-d,0ms) + 140ms)}
+.nm-hero.nm-in .nm-tile:nth-child(2){animation-delay:calc(var(--fx-d,0ms) + 230ms)}
+.nm-hero.nm-in .nm-tile:nth-child(n+3){animation-delay:calc(var(--fx-d,0ms) + 320ms)}
+@keyframes nm-grow{from{transform:scaleY(0)}}
+@keyframes nm-wide{from{transform:scaleX(0)}}
+@keyframes nm-ring{from{stroke-dasharray:0 var(--c)}}
+@keyframes nm-cell{from{opacity:0;transform:scale(.5)}}
+@keyframes fx-fade-in{from{opacity:0}}
+/* === fine numeri === */
+
+/* === importa === */
+.imp-open{align-self:stretch;white-space:normal;text-align:center}
+.empty .imp-open{align-self:flex-start}
+.imp-file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.imp-pick{min-height:56px;font-size:17px}
+.imp-steps{display:flex;gap:6px;margin:0;font-size:12px;font-weight:700;color:var(--muted)}
+.imp-steps span{flex:1;padding:8px 0 0;border-top:3px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.imp-steps .on{color:var(--ink);border-color:var(--accent)}
+.imp-steps .done{border-color:var(--edge)}
+.imp p{margin:0}
+.imp-warn{color:var(--warn)}
+.imp-okmsg{color:var(--ok);font-weight:600}
+.imp-wait{display:flex;flex-direction:column;gap:10px;background:var(--tint);border-radius:16px;padding:16px}
+.imp-wait .note{color:var(--ink);flex:1;min-width:0}
+.imp-bar{height:8px;border-radius:4px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.imp-bar span{display:block;height:100%;background:var(--accent);border-radius:4px}
+.imp-box{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 0 var(--line);padding:14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.imp-k{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);overflow-wrap:anywhere}
+.imp-files{display:flex;flex-direction:column;gap:8px}
+.imp-fileinfo{display:flex;flex-direction:column;gap:2px;padding:10px 14px;border-radius:12px;background:var(--sunk)}
+.imp-t{font-weight:700;overflow-wrap:anywhere;line-height:1.25}
+.imp-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;text-align:left}
+.imp-stat{display:flex;align-items:center;gap:14px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 0 var(--line);padding:12px 14px}
+.imp-big{flex:none;min-width:76px;font:800 28px/1 var(--display);color:var(--accent);display:flex;flex-direction:column;gap:4px}
+.imp-big small{font:600 11px/1 var(--body);letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.imp-stat .imp-t{font:700 17px/1.2 var(--display)}
+.imp-stat .note{line-height:1.4}
+.imp-sec{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 0 var(--line);overflow:hidden}
+.imp-sum{width:100%;min-height:48px;padding:12px 14px;display:flex;align-items:center;gap:10px;text-align:left;font:700 17px/1.2 var(--display)}
+.imp-sum span{flex:1}
+.imp-sum em{font:600 13px var(--body);font-style:normal;color:var(--muted)}
+.imp-sum i{flex:none;width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin:0 4px 4px 0}
+.imp-sum[aria-expanded="true"] i{transform:rotate(-135deg);margin:4px 4px 0 0}
+.imp-in{padding:0 14px 14px;display:flex;flex-direction:column;gap:10px}
+.imp-list{display:flex;flex-direction:column}
+.imp-rev{border-top:1px solid var(--line)}
+.imp-row{width:100%;min-height:48px;padding:10px 0;display:flex;align-items:center;gap:10px;text-align:left}
+.imp-cands{display:flex;flex-direction:column;gap:8px;padding:0 0 12px}
+.imp-cands .chip{border-radius:12px;text-align:left;padding:8px 12px;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+.imp-help{font-size:14px;line-height:1.45}
+.imp .switch{align-items:flex-start;padding:8px 0}
+.imp .switch small{font-weight:400}
+.imp-foot{position:sticky;bottom:0;z-index:2;display:flex;gap:8px;margin:6px -16px -24px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+.imp-foot .btn:last-child{flex:1;white-space:normal;text-align:center;padding-top:6px;padding-bottom:6px;line-height:1.2}
+.sheet-body .wrap.imp{padding-bottom:24px;min-height:100%}
+.imp-done{align-items:stretch}
+.imp-est{color:var(--warn)}
+/* Titoli dei riquadri con il trattino, etichette da 12px */
+.imp-k{display:flex;align-items:center;gap:8px}
+.imp-k::before{content:"";flex:none;width:14px;height:3px;border-radius:2px;background:var(--accent)}
+.imp-big small{font-size:12px}
+/* Esito non del tutto salvato: stesso riquadro, colore di avviso */
+.imp-done.warn{background:color-mix(in srgb,var(--warn) 12%,var(--surface));border-left:4px solid var(--warn)}
+.imp-done .imp-warn{font-weight:600;opacity:1}
+/* Movimento (importa.js): barra in scala (--p, gira sul compositore anche a thread occupato) con un riflesso che scorre; all'esito
+   spunta, riquadro e schede dei conteggi entrano in cascata (segno a tempo "imp-done"). */
+.imp-bar{position:relative}
+.imp-bar span{width:100%;transform-origin:0 50%;transform:scaleX(var(--p,0));transition:transform var(--t-2,200ms) linear}
+.imp-bar::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.6;background:linear-gradient(100deg,transparent 35%,var(--surface) 50%,transparent 65%);transform:translateX(-100%);animation:shim 1.25s ease-in-out infinite}
+.imp-pop{animation:card-in 380ms var(--e-out) var(--fx-d,0ms) both}
+.imp-ok{flex:none;width:44px;height:44px;border-radius:50%;background:var(--ok);color:var(--on);display:flex;align-items:center;justify-content:center}
+.imp-ok svg{width:24px;height:24px}
+.imp-pop .imp-ok{animation:fx-pop var(--t-3) var(--e-spring) calc(var(--fx-d,0ms) + 120ms) both}
+.imp-pop .imp-ok svg{animation:fx-tick var(--t-4) var(--e-spring) calc(var(--fx-d,0ms) + 160ms) both}
+@media (prefers-reduced-motion:reduce){.imp-bar::after{display:none}}
+/* === fine importa === */
+
+/* === extra === */
+/* dati personali nelle schede (extra.js): pausa, voto serie, note, diario, partite, serata, Cosa giochiamo? */
+.mine{display:flex;flex-direction:column;gap:14px}
+.mine:empty{display:none}
+.x-lab{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;color:var(--muted)}
+.x-cnt{font-weight:600;font-variant-numeric:tabular-nums}
+textarea.field.x-note{height:auto;min-height:88px;padding:10px 14px;line-height:1.4;resize:vertical;font:inherit;font-weight:400;color:var(--ink)}
+.x-ask{margin:0;padding:10px 14px;border-radius:12px;background:var(--tint);font-weight:600;font-size:15px}
+.x-when .field{flex:1 1 150px;min-width:0}
+.x-re .btn{flex:none}
+.card .x-line{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.x-side{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.x-side .vote{width:34px;height:34px;font-size:15px;line-height:34px}
+h2.sec.x-month{text-transform:none;letter-spacing:.01em;font-size:15px;color:var(--ink)}
+.x-undated summary em{margin-left:auto}
+.x-undated .in{display:flex;flex-direction:column;gap:12px;padding:0 12px 14px}
+.x-plays{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.x-plays li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 8px 6px 14px;font-size:14px}
+.x-plays li+li{border-top:1px solid var(--line)}
+.x-night{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.x-stepbox{display:flex;flex-direction:column;gap:5px;min-width:0}
+.x-step{display:flex;align-items:center;border:1.5px solid var(--edge);border-radius:12px;background:var(--surface);overflow:hidden}
+.x-step>span{flex:1;min-width:0;text-align:center;font:800 18px/1 var(--display);font-variant-numeric:tabular-nums}
+.x-sb{flex:none;width:46px;height:46px;font:700 22px/1 var(--display);color:var(--ink)}
+.x-sb:active{background:var(--tint)}
+.x-sb:disabled{opacity:.5}
+.x-sb:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+.chips.x-tight .chip{min-width:44px;padding:0 11px}
+.x-nightbar{display:flex;flex-direction:column;gap:10px}
+.x-frow{display:flex;flex-direction:column;gap:5px}
+.x-pick{display:flex;flex-direction:column;justify-content:center;gap:8px;padding:22px 18px;border-radius:18px;background:var(--tint);text-align:center}
+.x-pick-n{margin:0;font:800 30px/1.1 var(--display);letter-spacing:-.02em;overflow-wrap:anywhere;text-wrap:balance}
+.x-pick-act{display:flex;flex-direction:column;gap:8px}
+/* Diario: copertina piccola tra giorno e titolo, riga alta almeno 44px */
+.x-diary>.day{width:40px}
+.x-diary>.sc-cov.sm{width:44px}
+.x-diary>.sc-cov.sm .sc-cov-i{font-size:18px}
+.x-diary>.sc-cov.sm .sc-cov-y{display:none}
+.x-diary>.vote{align-self:center}
+/* Elenco delle partite: "Togli" come collegamento, non come pulsante pieno */
+.x-plays .btn{min-height:44px;border-color:transparent;color:var(--muted);text-decoration:underline;text-underline-offset:3px;padding:0 8px}
+.x-lab,label.lab{letter-spacing:.01em}
+/* In uscita vuoto: "Aggiorna le date" diventa l'azione dello stato vuoto */
+.empty>.bar{align-self:stretch}
+/* In pausa o abbandonata: la card perde colore (deroga dichiarata: filter su una card ferma) */
+.card.x-held{filter:saturate(.08)}
+.card.x-held .t{opacity:.68}
+.card.x-held .prog{opacity:.55}
+/* Movimento (extra.js). "Cosa giochiamo?": i nomi scorrono rallentando (piano a tempo, sh.reel), poi il riquadro dà un colpo e il nome entra a timbro;
+   l'altezza è riservata, i pulsanti sotto non si spostano e restano spenti fino alla rivelazione. */
+.x-pick{position:relative;min-height:168px}
+.x-pick-n{min-height:2.2em;display:flex;align-items:center;justify-content:center}
+.x-pick-n.x-reel{display:block;height:2.2em;line-height:2.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:x-reel var(--rd,90ms) linear both}
+@keyframes x-reel{0%{opacity:0;transform:translateY(42%)}30%{opacity:.62;transform:none}72%{opacity:.62;transform:none}100%{opacity:.12;transform:translateY(-36%)}}
+.x-pick.x-won{animation:x-thump var(--t-3) var(--e-spring) var(--fx-d,0ms) both}
+.x-pick.x-won::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;border:2px solid var(--accent);--fx-ring-s:1.07;animation:fx-ring var(--t-4) var(--e-out) var(--fx-d,0ms) both}
+.x-pick.x-won .x-pick-n{animation:x-win var(--t-4) var(--e-spring) var(--fx-d,0ms) both}
+.x-pick.x-won .note{animation:fx-roll var(--t-3) var(--e-out) calc(var(--fx-d,0ms) + 160ms) both}
+@keyframes x-thump{from{transform:scale(.965)}}
+@keyframes x-win{0%{opacity:0;transform:scale(1.3)}45%{opacity:1}100%{opacity:1;transform:none}}
+.x-pick-act{transition:opacity var(--t-2) linear}
+.x-pick-act.x-hold{opacity:.38;pointer-events:none}
+/* "Giocato oggi": il pulsante risponde, un +1 sale, la riga nuova entra; note e contatori a rullo */
+.mine .fx-roll{animation:fx-roll var(--t-3) var(--e-out) var(--fx-d,0ms) both}
+.mine span.fx-roll{display:inline-block}
+.btn.fx-played{position:relative;animation:fx-pop var(--t-3) var(--e-spring) var(--fx-d,0ms) both}
+.btn.fx-played::after{content:"+1";position:absolute;right:18px;top:-8px;font:800 17px/1 var(--display);color:var(--accent);pointer-events:none;animation:fx-plus 640ms var(--e-out) var(--fx-d,0ms) both}
+@keyframes fx-plus{0%{opacity:0;transform:translateY(10px) scale(.6)}28%{opacity:1;transform:translateY(-8px) scale(1.15)}100%{opacity:0;transform:translateY(-34px)}}
+.x-plays li.fx-new{animation:fx-roll var(--t-3) var(--e-out) calc(var(--fx-d,0ms) + 80ms) both}
+/* Timbri: data di visione del film e voto della serie */
+.x-seal{display:inline-block;position:relative;padding:4px 9px 3px;border:1.5px solid var(--accent);border-radius:7px;color:var(--accent);font:800 12px/1.1 var(--display);letter-spacing:.06em;text-transform:uppercase;transform:rotate(-3deg)}
+.x-seal.fx-seal{animation:fx-seal var(--t-4) var(--e-spring) var(--fx-d,0ms) both}
+.x-seal.fx-seal::after{content:"";position:absolute;inset:-1.5px;border-radius:inherit;pointer-events:none;border:2px solid var(--accent);--fx-ring-s:1.5;animation:fx-ring var(--t-4) var(--e-out) calc(var(--fx-d,0ms) + 140ms) both}
+@keyframes fx-seal{0%{opacity:0;transform:rotate(-15deg) scale(2.1)}50%{opacity:1}100%{opacity:1;transform:rotate(-3deg)}}
+@media (prefers-reduced-motion:reduce){.btn.fx-played::after,.x-pick.x-won::after,.x-seal.fx-seal::after{display:none}}
+/* Dettagli del gioco (catalogo o web): tre numeri in evidenza, categorie, autori; filtri della serata con la categoria a tendina */
+.x-gd{display:flex;flex-direction:column;gap:10px}
+.x-gstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:8px}
+.x-gstat{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;padding:11px 6px 9px;border:1px solid var(--line);border-radius:14px;background:var(--surface);text-align:center}
+.x-gstat b{font:800 19px/1.1 var(--display);letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.x-gstat span{font-size:12px;font-weight:600;color:var(--muted)}
+.x-by{margin:0;font-size:14px;overflow-wrap:anywhere}
+.x-by b{font-weight:700;color:var(--muted);font-size:13px}
+.x-gd .note a{overflow-wrap:anywhere}
+.x-frow select.field{width:100%;max-width:100%;min-width:0;height:44px}
+/* === fine extra === */
+
+/* === ux3 === */
+/* Audit UX/UI del ciclo 3: regole trasversali (quelle di un solo modulo stanno nella sua sezione, quelle di Scopri in scopri.css) */
+/* Filtri a chip su una riga che scorre (collezioni, Tutte, Diario), come le ricerche pronte di Scopri */
+#view>.chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:3px 16px;scrollbar-width:none;overscroll-behavior-x:contain}
+#view>.chips::-webkit-scrollbar{display:none}
+#view>.chips .chip{flex:none;white-space:nowrap}
+/* Collezioni: il pulsante "Visto / Posseduto" già attivo si riduce a una spunta (se app.js marca il pulsante con .cmp la spunta la mette motion.css, altrimenti il segno qui sotto) e lascia spazio al titolo (il nome accessibile resta l'aria-label) */
+#view[data-k="film:fcoll"] .sc-card>.own[aria-pressed="true"],#view[data-k="giochi:collezione"] .sc-card>.own[aria-pressed="true"]{width:44px;height:44px;min-height:44px;font-size:0;border-radius:50%}
+#view[data-k="film:fcoll"] .sc-card>.own[aria-pressed="true"]:not(.cmp)::before,#view[data-k="giochi:collezione"] .sc-card>.own[aria-pressed="true"]:not(.cmp)::before{content:"\2713";font:800 18px/1 var(--display)}
+/* Corpo minimo 12px nelle etichette piccole, righe a una riga alte 44px */
+.rank small,.day small,.ep small,.sc-rate small{font-size:12px}
+.card>.main{min-height:44px;justify-content:center}
+/* === fine ux3 === */

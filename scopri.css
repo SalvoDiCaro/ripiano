@@ -1,0 +1,135 @@
+/* Scopri e scheda completa: stili */
+.sc{display:flex;flex-direction:column;gap:14px;min-width:0}
+.sc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* scorciatoie: una riga che scorre di lato dentro il proprio contenitore */
+.sc-quick{display:flex;gap:6px;overflow-x:auto;margin:0 -16px;padding:4px 16px;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding:0 16px}
+.sc-quick::-webkit-scrollbar{display:none}
+.sc-quick .chip{flex:none;white-space:nowrap}
+.sc-quick .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on);box-shadow:inset 0 -3px 0 var(--shade)}
+.sc-fbtn{flex:none}
+.sc .field{text-overflow:ellipsis}
+.sc-panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 0 var(--line);padding:16px 14px 14px;display:flex;flex-direction:column;gap:18px}
+.sc-panel>.row{border-top:1px solid var(--line);padding-top:14px}
+.sc-panel>.row .btn{flex:1}
+.sc-grp{display:flex;flex-direction:column;gap:8px;min-width:0}
+.sc-lab{font:700 12px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
+.sc-lab::before{content:"";flex:none;width:14px;height:3px;border-radius:2px;background:var(--accent)}
+.sc-panel .chip[aria-pressed="true"]{box-shadow:inset 0 -3px 0 var(--shade)}
+.sc-mode{align-self:flex-start;min-height:44px;font-size:14px;font-weight:600;color:var(--accent);text-decoration:underline;text-underline-offset:3px;border-radius:8px}
+.sc-mode:active{color:var(--ink)}
+.sc-years{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sc-warn{color:var(--warn)}
+.sc-active{overflow-wrap:anywhere}
+.sc-head{justify-content:space-between}
+.sc-count{font:800 20px/1.1 var(--display);letter-spacing:-.01em}
+.sc-more{display:flex;flex-direction:column;gap:12px}
+
+/* card dei risultati */
+.sc-card{align-items:stretch;padding:10px 10px 10px 10px;gap:10px}
+.sc-card .main{justify-content:center;min-height:44px}
+.sc-card .t{font-size:16px}
+.sc-pv{color:var(--ok)!important;font-weight:600}
+.sc-mine{color:var(--accent)!important;font-weight:600}
+.sc-side{flex:none;width:68px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:6px}
+.sc-side .rank{width:auto;padding-top:2px}
+.sc-side .rank small{white-space:nowrap;letter-spacing:0}
+.sc-side .own{width:68px;min-width:0;min-height:44px;font-size:12.5px;padding:0 4px}
+.sc-side .own[aria-pressed="true"]{border-color:var(--accent)}
+
+/* copertina tipografica: i colori vengono dal genere (--h) e dal titolo (--h2), uguali nei due temi come una locandina vera */
+.sc-cov{--a:158deg;position:relative;flex:none;overflow:hidden;isolation:isolate;aspect-ratio:2/3;border-radius:8px;color:hsl(var(--h) 90% 95%);
+  background:linear-gradient(var(--a),hsl(var(--h) 62% 36%),hsl(calc(var(--h) + 26) 68% 15%));
+  box-shadow:inset 0 0 0 1px hsl(0 0% 100% / .16),inset 4px 0 0 hsl(0 0% 100% / .1),0 1px 3px hsl(220 40% 10% / .28);display:flex;flex-direction:column}
+.sc-cov.r1{--a:200deg}.sc-cov.r2{--a:22deg}.sc-cov.r3{--a:338deg}
+.sc-cov::before{content:"";position:absolute;inset:0;z-index:-1}
+.sc-cov::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(to top,hsl(calc(var(--h) + 26) 70% 8% / .72),transparent 58%)}
+.sc-cov.p0::before{background:radial-gradient(circle at 72% 26%,hsl(var(--h2) 88% 64%) 0 24%,transparent 24.6%)}
+.sc-cov.p1::before{background:repeating-linear-gradient(128deg,hsl(var(--h2) 85% 64% / .34) 0 5px,transparent 5px 17px)}
+.sc-cov.p2::before{background:repeating-radial-gradient(circle at 18% 108%,hsl(var(--h2) 85% 68% / .42) 0 2.5px,transparent 2.5px 13px)}
+.sc-cov.p3::before{background:radial-gradient(hsl(var(--h2) 85% 72% / .55) 1.4px,transparent 1.9px) 3px 3px/9px 9px}
+.sc-cov.p4::before{background:linear-gradient(to bottom,transparent 0 40%,hsl(var(--h2) 80% 60% / .9) 40% 43%,transparent 43% 47%,hsl(var(--h2) 80% 60% / .6) 47% 49%,transparent 49% 53%,hsl(var(--h2) 80% 60% / .35) 53% 54.5%,transparent 54.5%)}
+.sc-cov.p5::before{background:conic-gradient(from 152deg at 62% -6%,hsl(var(--h2) 90% 70% / .6) 0 34deg,transparent 34deg)}
+.sc-cov.sm{width:54px;align-items:center;justify-content:center;align-self:center}
+.sc-cov-i{font:800 22px/1 var(--display);letter-spacing:-.02em;text-shadow:0 1px 2px hsl(220 50% 8% / .55)}
+.sc-cov.sm .sc-cov-y{position:absolute;left:0;right:0;bottom:5px;text-align:center;font:700 10px/1 var(--body);letter-spacing:.06em;opacity:.92}
+.sc-cov.big{width:128px;padding:11px 10px 9px 13px;justify-content:space-between;border-radius:10px;box-shadow:inset 0 0 0 1px hsl(0 0% 100% / .16),inset 5px 0 0 hsl(0 0% 100% / .1),0 2px 0 var(--line),0 8px 22px hsl(220 40% 10% / .3)}
+.sc-cov-g{font:700 9.5px/1.2 var(--body);letter-spacing:.14em;text-transform:uppercase;opacity:.92;text-shadow:0 1px 2px hsl(220 50% 8% / .5)}
+.sc-cov-t{font:800 20px/1.02 var(--display);letter-spacing:-.015em;text-transform:uppercase;overflow-wrap:anywhere;hyphens:auto;text-wrap:balance;text-shadow:0 1px 3px hsl(220 50% 8% / .6);margin-top:auto;max-height:118px;overflow:hidden}
+.sc-cov-t.l1{font-size:27px}.sc-cov-t.l2{font-size:21px}.sc-cov-t.l3{font-size:17px}.sc-cov-t.l4{font-size:14px;line-height:1.06}.sc-cov-t.l5{font-size:12px;line-height:1.1}
+.sc-cov.big .sc-cov-y{font:700 11px/1 var(--body);letter-spacing:.12em;margin-top:8px;padding-top:7px;border-top:1.5px solid hsl(var(--h) 90% 95% / .55)}
+.sc-cov.big .sc-cov-y:empty{display:none}
+
+/* testa della scheda */
+.sc-hero{display:flex;gap:14px;align-items:flex-end}
+.sc-facts{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;padding-bottom:2px}
+.sc-score{display:flex;align-items:center;gap:8px;font-size:12px;line-height:1.3;color:var(--muted);font-weight:600}
+.sc-score b{font:800 40px/1 var(--display);letter-spacing:-.02em;color:var(--ink)}
+.sc-fact{font-size:14px;font-weight:600;overflow-wrap:anywhere}
+
+/* scheda completa */
+.sc-full{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 0 var(--line);padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.sc-full .btn{align-self:flex-start;white-space:normal;text-align:center}
+.sc-plot{margin:0;font-size:15.5px;line-height:1.5;overflow-wrap:anywhere}
+.sc-line{margin:0;font-size:14px;overflow-wrap:anywhere}
+.sc-line b{color:var(--muted);font-weight:700}
+.sc-h{font:700 16px/1.2 var(--display);margin:4px 0 -4px}
+.sc-rates{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.sc-rate{background:var(--sunk);border-radius:12px;padding:12px 6px 10px;text-align:center;display:flex;flex-direction:column;gap:3px;min-width:0;box-shadow:inset 0 -3px 0 var(--line)}
+.sc-rate b{font:800 22px/1 var(--display)}
+.sc-rate span{font-size:11.5px;font-weight:700;line-height:1.2}
+.sc-rate small{font-size:11px;color:var(--muted)}
+.sc-rate.na b{color:var(--muted)}
+.sc-rate.na{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
+.sc-cast{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.sc-cast li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.sc-cast li:first-child{border-top:0}
+.sc-cast b{font-weight:600;overflow-wrap:anywhere}
+.sc-cast span{color:var(--muted);text-align:right;overflow-wrap:anywhere}
+.sc-rev{border-left:3px solid var(--accent);border-radius:2px;padding:2px 0 2px 12px;display:flex;flex-direction:column;gap:4px}
+.sc-rev p{margin:0;font-size:14.5px;line-height:1.45;overflow-wrap:anywhere}
+.sc-src,.sc-links{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.sc-full a,.sc-src a{display:inline-block;padding:13px 6px;margin:-13px -6px;text-underline-offset:3px}
+.sc-links{line-height:2}
+/* le card fuori schermo non vengono impaginate né dipinte: ogni ridisegno della pagina riattacca tutto l'elenco */
+.sc-card{content-visibility:auto;contain-intrinsic-size:auto 110px}
+.sc-hero.mini{align-items:center;gap:12px}
+.sc-hero.mini .sc-cov.sm{width:44px}
+.sc-hero.mini .sc-cov-i{font-size:18px}
+.sc-hero.mini .sc-cov-y{display:none}
+.sc-hero.mini .sc-facts{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:2px 12px;padding:0}
+.sc-hero.mini .sc-score{gap:6px}
+.sc-hero.mini .sc-score b{font-size:26px}
+.sc-hero.mini .sc-score br{display:none}
+.sc-hero.mini .sc-score span span::before{content:" · "}
+.sc-hero.mini .sc-fact{font-size:13px}
+/* nella copertina piccola il cerchio sta nell'angolo e non copre le iniziali */
+.sc-cov.sm.p0::before{background:radial-gradient(circle at 88% 10%,hsl(var(--h2) 88% 64%) 0 17%,transparent 17.6%)}
+/* righe con copertina di Catalogo e collezioni (itemRow di app.js): copertina, testo, voto e pulsante sono figli diretti della card.
+   Il pulsante resta al centro, alto 46px e largo sempre uguale; il testo va a capo invece di stringersi */
+.sc-card>.main{align-self:stretch}
+.sc-card>.main .m{overflow-wrap:anywhere}
+.sc-card>.vote{align-self:center;width:34px;height:34px;font-size:14px;line-height:34px}
+.sc-card>.own{align-self:center;width:76px;min-width:0;height:46px;min-height:46px;padding:0 4px;font-size:12.5px;line-height:1.15;text-align:center;white-space:nowrap}
+@media (max-width:379px){
+  .sc-card{padding:10px 8px;gap:8px}
+  .sc-card>.sc-cov.sm{width:48px}
+  .sc-card>.own{width:72px}
+}
+
+/* ----- ciclo 3: audit UX/UI ----- */
+/* un solo stile per il chip scelto, uguale a collezioni e schede */
+.sc-quick .chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg);box-shadow:none}
+.sc-panel .chip[aria-pressed="true"]{box-shadow:none}
+/* "Azzera" e "Mostra N risultati" restano sotto il pollice mentre si scelgono i filtri */
+.sc-panel>.row{position:sticky;bottom:0;z-index:1;background:var(--surface);margin:0 -14px -14px;padding:12px 14px;border-radius:0 0 16px 16px}
+.sc-panel>.row .btn{white-space:normal;text-align:center;line-height:1.15}
+/* scheda film: la testata con copertina dice già titolo italiano, anno e voto */
+.sc-hero:not(.mini):has(.sc-score)+.kv{display:none}
+/* titoli interni della scheda completa come gli altri titoli di gruppo */
+.sc-h{font:700 12px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:8px 0 -2px}
+/* scheda completa in alto per i film non ancora visti; testata della scheda gioco con copertina */
+.sc-first{display:flex;flex-direction:column;gap:14px;min-width:0}
+.sc-first:empty{display:none}
+.sc-ghero>.kv{flex:1;min-width:0}
+/* ----- ciclo 3: movimento. Il pannello dei filtri scende con una molla (Web Animations da scopri.js, fxPlay: niente con il movimento ridotto) ----- */
+.sc-panel{transform-origin:50% 0}

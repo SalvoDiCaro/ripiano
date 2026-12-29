@@ -122,11 +122,20 @@
   if (ls.get('artv') !== 4) { for (const k in ART) if (k.startsWith('games:')) delete ART[k]; ls.set('artv', 4); ls.set('art2', ART); }
   function artSave() { clearTimeout(artDirty); artDirty = setTimeout(() => { const k = Object.keys(ART); if (k.length > 4000) for (const x of k.slice(0, k.length - 4000)) delete ART[x]; ls.set('art2', ART); }, 1500); }
   const okImg = u => typeof u === 'string' && /^https:\/\/(upload\.wikimedia\.org|thumb\.wikimedia\.org|commons\.wikimedia\.org|static\.tvmaze\.com)\//.test(u);
-  function paint(el, url) {
-    if (!okImg(url) || el.querySelector('.sc-art')) return;
+  // immagine scelta da chi usa l'app per un gioco (foto propria o indirizzo incollato): vince su quelle trovate e si condivide con i dati
+  const okOwn = u => typeof u === 'string' && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u) ? u.length < 120000 : /^https:\/\/[^\s"'<>]{4,600}$/.test(u));
+  function ownPic(key) {
+    if (!key || !key.startsWith('games:') || typeof S === 'undefined') return '';
+    const g = S.games[key.slice(6)]; if (!g) return '';
+    return okOwn(g.pic) ? g.pic : okOwn(g.picUrl) ? g.picUrl : '';
+  }
+  function paint(el, url, own) {
+    if (own) { const old = el.querySelector('.sc-art'); if (old && old.dataset.own === url) return; if (old) old.remove(); }
+    if (!(own ? okOwn(url) : okImg(url)) || el.querySelector('.sc-art')) return;
     const img = new Image(); img.className = 'sc-art'; img.alt = ''; img.decoding = 'async'; img.referrerPolicy = 'no-referrer';
     img.onerror = () => { img.remove(); el.classList.remove('has-art'); };
     img.onload = () => el.classList.add('has-art');
+    if (own) img.dataset.own = url;
     img.src = url; el.append(img);
   }
   // film e serie: id IMDb -> titolo della pagina inglese di Wikipedia (Wikidata) -> immagine della pagina.
@@ -264,6 +273,7 @@
   }
   function want(el) {
     const key = el.dataset.art; if (!key) return;
+    { const o = ownPic(key); if (o) return paint(el, o, true); }
     const i = key.indexOf(':'), kind = key.slice(0, i), id = key.slice(i + 1);
     if (kind === 'show') {
       const sh = typeof S !== 'undefined' && S.shows[id];
@@ -282,10 +292,48 @@
   const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); want(e.target); } }, { rootMargin: '300px' }) : null;
   function scan(root) {
     const list = root.matches && root.matches('.sc-cov[data-art]') ? [root] : root.querySelectorAll ? root.querySelectorAll('.sc-cov[data-art]') : [];
-    for (const el of list) { const u = ART[el.dataset.art]; if (u) paint(el, u); else if (io) io.observe(el); else want(el); }
+    for (const el of list) { const o = ownPic(el.dataset.art); if (o) { paint(el, o, true); continue; } const u = ART[el.dataset.art]; if (u) paint(el, u); else if (io) io.observe(el); else want(el); }
   }
   new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) scan(n); }).observe(document.body, { childList: true, subtree: true });
   scan(document.body);
+
+  // ---------- immagine propria nella scheda di un gioco ----------
+  function repaintOwn(key) { document.querySelectorAll('.sc-cov[data-art="' + key + '"]').forEach(el => { const o = ownPic(key), old = el.querySelector('.sc-art'); if (o) paint(el, o, true); else if (old && old.dataset.own) { old.remove(); el.classList.remove('has-art'); want(el); } }); }
+  function shrink(file) {
+    return new Promise((res, rej) => {
+      const img = new Image(), u = URL.createObjectURL(file);
+      img.onload = () => { try {
+        const k = Math.min(1, 360 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+        let q = 0.78, d = c.toDataURL('image/jpeg', q); while (d.length > 60000 && q > 0.4) { q -= 0.12; d = c.toDataURL('image/jpeg', q); }
+        res(d);
+      } catch (e) { rej(e); } };
+      img.onerror = () => { URL.revokeObjectURL(u); rej(new Error('img')); };
+      img.src = u;
+    });
+  }
+  if (typeof HOOKS !== 'undefined') {
+    HOOKS.keep.push((kind, d) => kind === 'games' && !!(d && (d.pic || d.picUrl)));
+    HOOKS.item.push((body, x) => {
+      if (x.kind !== 'games') return;
+      const key = 'games:' + x.id, cur = ownPic(key), msg = h('p', { class: 'note', role: 'status' }, '');
+      const put = patch => { setItem('games', x.id, { name: x.name, year: x.year }, patch); repaintOwn(key); if (typeof renderSheet === 'function' && sheet) renderSheet(); };
+      const file = h('input', { type: 'file', accept: 'image/*', class: 'sa-file', 'aria-label': 'Foto del gioco', onchange: async e => {
+        const f = e.target.files && e.target.files[0]; if (!f) return;
+        try { put({ pic: await shrink(f), picUrl: null }); } catch (err) { msg.textContent = 'Non riesco a leggere questa foto. Provane un\'altra.'; }
+      } });
+      const link = h('input', { class: 'field', type: 'url', inputmode: 'url', autocomplete: 'off', placeholder: 'https://… indirizzo di un\'immagine', 'aria-label': 'Indirizzo di un\'immagine' });
+      body.append(...[h('h2', { class: 'sec' }, 'Immagine'),
+        h('p', { class: 'note' }, cur ? 'Stai usando un\'immagine scelta da te.' : 'Manca la scatola, o vuoi cambiarla? Fotografala, oppure incolla l\'indirizzo di un\'immagine trovata online.'),
+        h('label', { class: 'btn ghost sa-pick' }, 'Scatta o scegli una foto', file),
+        h('div', { class: 'bar' }, link, h('button', { class: 'btn ghost', type: 'button', onclick: () => {
+          const u = link.value.trim(); if (!/^https:\/\//.test(u) || !okOwn(u)) { msg.textContent = 'Serve un indirizzo che inizia con https:// e porta a un\'immagine.'; return; }
+          put({ picUrl: u, pic: null });
+        } }, 'Usa')),
+        cur ? h('button', { class: 'btn ghost small', type: 'button', onclick: () => put({ pic: null, picUrl: null }) }, 'Togli la mia immagine') : null,
+        msg].filter(Boolean));
+    });
+  }
 
   // ---------- copia dei dati (esporta e ripristina) ----------
   const SKIP = ['art2', 'gart', 'gart2', 'artv', 'space'];

@@ -1,3 +1,7 @@
+.sa-logo{cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.sa-logo:active{opacity:.6}
+.sa-logo.sa-spin{opacity:.45;transition:opacity .2s}
+.sa-code{-webkit-user-select:all;user-select:all;word-spacing:.2em}
 /* versione indipendente: immagini vere sulle copertine, area sicura, pulsante della copia dei dati */
 body{padding-top:env(safe-area-inset-top)}
 .sc-cov{position:relative;overflow:hidden}

@@ -335,6 +335,20 @@
     sync.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.stopImmediatePropagation(); e.preventDefault(); openSheet({ type: 'dati' }); } }, true);
   }
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  // tocco sul logo: scarica l'ultima versione dell'app e ricarica (i dati restano dove sono)
+  const logo = document.querySelector('.brand h1');
+  if (logo) {
+    logo.setAttribute('role', 'button'); logo.tabIndex = 0; logo.setAttribute('aria-label', 'Ripiano: aggiorna l\'app'); logo.classList.add('sa-logo');
+    let busy = false;
+    const refresh = async () => {
+      if (busy) return; busy = true; logo.classList.add('sa-spin');
+      try { if (window.caches) for (const k of await caches.keys()) if (k.startsWith('ripiano-')) await caches.delete(k); } catch (e) {}
+      try { const r = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (r) await Promise.race([r.update(), new Promise(z => setTimeout(z, 4000))]); } catch (e) {}
+      location.reload();
+    };
+    logo.addEventListener('click', refresh);
+    logo.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); refresh(); } });
+  }
   if (SPACE && sbOn && typeof initCloud === 'function') initCloud({ db: makeDb(SPACE), uid: 's' });
   if (typeof render === 'function') render(true);
 })();

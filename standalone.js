@@ -81,6 +81,17 @@
     const d = await getJSON('https://' + lang + '.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(title.replace(/ /g, '_')), signal).catch(e => { if (e && e.code === 'cancelled') throw e; return null; });
     return d && d.extract ? { text: d.extract, url: d.content_urls && d.content_urls.desktop ? d.content_urls.desktop.page : '' } : null;
   }
+  // la trama vera: la sezione "Trama" della voce di Wikipedia (italiana, poi inglese), accorciata a fine frase
+  async function wikiPlot(lang, title, signal) {
+    if (!title) return null;
+    const d = await getJSON('https://' + lang + '.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=extracts&explaintext=1&exsectionformat=wiki&titles=' + encodeURIComponent(title), signal).catch(e => { if (e && e.code === 'cancelled') throw e; return null; });
+    const pg = d && d.query && d.query.pages ? Object.values(d.query.pages)[0] : null, tx = pg && typeof pg.extract === 'string' ? pg.extract : '';
+    const m = tx.match(/^==\s*(Trama|Sinossi|Plot|Premise|Synopsis|Plot summary|Overview)\s*==\s*$/mi); if (!m) return null;
+    let body = tx.slice(m.index + m[0].length); const end = body.search(/^==[^=]/m); if (end >= 0) body = body.slice(0, end);
+    body = body.replace(/^=+.*=+\s*$/gm, ' ').replace(/\s+/g, ' ').trim(); if (body.length < 80) return null;
+    if (body.length > 900) { const cut = body.slice(0, 900), i = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? ')); body = (i > 300 ? cut.slice(0, i + 1) : cut.replace(/\s+\S*$/, '') + '…'); }
+    return { text: body, url: 'https://' + lang + '.wikipedia.org/wiki/' + encodeURIComponent((pg.title || title).replace(/ /g, '_')) };
+  }
   async function full(m, signal) {
     const out = { found: true, plot: '', directors: [], cast: [], streaming: [], rent: [], ratings: {}, reviews: [], sources: [] };
     let imdb = isImdb(m.imdb) ? m.imdb : '', tv = null;
@@ -97,7 +108,7 @@
     if (w) {
       out.directors = w.dir.slice(0, 4);
       if (!out.cast.length) out.cast = w.cast.slice(0, 10).map(name => ({ name, role: '' }));
-      const s = (await wikiSummary('it', w.it, signal)) || (await wikiSummary('en', w.en, signal));
+      const s = (await wikiPlot('it', w.it, signal)) || (await wikiSummary('it', w.it, signal)) || (await wikiPlot('en', w.en, signal)) || (await wikiSummary('en', w.en, signal));
       if (s) { out.plot = s.text; if (s.url) out.sources.unshift(s.url); }
     }
     if (!out.plot && tv && tv.summary) out.plot = strip(tv.summary);

@@ -363,7 +363,7 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
         grp('Stagioni', h('div', { class: 'chips' }, SEAS.map(d => range('s0', 's1')(d[0], d[1], d[2])))),
         grp('Piattaforma in Italia', h('div', { class: 'chips' }, PROVIDERS.map((p, i) => chip(p, () => !!(f.prov & (1 << i)), () => set({ prov: f.prov ^ (1 << i) })))),
           h('p', { class: 'note sc-warn' }, 'Dato di febbraio 2026, presente solo per una parte delle serie: i cataloghi cambiano spesso.'))],
-      grp('Attore o attrice', h('label', { class: 'lab' }, h('span', { class: 'sc-sr' }, 'Nome'), castIn), h('p', { class: 'note' }, isF ? 'Il catalogo ha fino a sei nomi del cast per circa metà dei film. Per gli altri apri la scheda e chiedi a Claude.' : 'Per le serie il catalogo ha il cast solo di pochi titoli: questo filtro ne trova poche.')),
+      grp('Attore o attrice', h('label', { class: 'lab' }, h('span', { class: 'sc-sr' }, 'Nome'), castIn), h('p', { class: 'note' }, isF ? 'Il catalogo ha fino a sei nomi del cast per circa metà dei film. Per gli altri apri la scheda del film: il cast arriva da Wikipedia.' : 'Per le serie il catalogo ha il cast solo di pochi titoli: questo filtro ne trova poche.')),
       h('div', { class: 'row' }, h('button', { class: 'btn ghost small', type: 'button', onclick: () => { Object.assign(f, DEF(), { open: true }); ui.limit = 50; ui.syncInputs(); ui.refresh(); } }, 'Azzera i filtri'),
         h('button', { class: 'btn small', type: 'button', id: 'sc-done-' + kind, onclick: () => { f.open = false; persist(); ui.refresh(true); fBtn.focus(); $('main').scrollTop = 0; } }, 'Mostra i risultati')));
     const active = h('p', { class: 'note sc-active' });
@@ -594,6 +594,7 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
     me.busy = false;
     if (sheet && sheet === inSheet) renderSheet();
   }
+  const AUTO = new Set(); // versione indipendente: la scheda si scarica da sola alla prima apertura
   function fullBlock(body, key, m) {
     // le serie seguite usano il proprio id (non cambia quando arriva il catalogo o cambia l'abbinamento);
     // una scheda già salvata sotto l'id IMDb viene copiata sotto la chiave stabile la prima volta che serve
@@ -615,7 +616,8 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
       if (d.reviews.length) box.append(h('h3', { class: 'sc-h' }, 'Cosa dice la critica'), ...d.reviews.map(r => h('div', { class: 'sc-rev' }, h('p', {}, r.text), h('div', { class: 'sc-src' }, r.source, r.url ? [' · ', h('a', { href: r.url, target: '_blank', rel: 'noopener noreferrer' }, 'Leggi la recensione')] : null))));
       if (d.sources.length) box.append(h('div', { class: 'sc-links' }, h('span', {}, 'Fonti: '), d.sources.map((u, i) => [i ? ', ' : null, h('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, host(u))])));
       box.append(h('p', { class: 'note sc-warn' }, 'Dati da Wikipedia e TVmaze, scaricati il ' + fmtDate(iso(new Date(st.t))) + '. Possono contenere errori: sono sintesi, non citazioni. Verifica sulle fonti.' + (st.web === false ? ' La ricerca web non era disponibile: vengono dalla memoria di Claude.' : '')));
-    } else if (!busy) box.append(h('p', { class: 'note' }, window.Standalone ? 'Trama, regia e cast da Wikipedia' + (isF ? '' : ' e TVmaze') + '. I dati si scaricano solo quando tocchi il pulsante e restano salvati su questo dispositivo.' : 'Trama, cast con i ruoli, regia, dove vederl' + (isF ? 'o' : 'a') + ' oggi in Italia, voti di IMDb, Rotten Tomatoes e Metacritic, recensioni. Claude li cerca sul web solo quando tocchi il pulsante; il risultato resta salvato su questo dispositivo e può contenere errori.'));
+    } else if (!busy) box.append(h('p', { class: 'note' }, window.Standalone ? 'Trama, regia e cast da Wikipedia' + (isF ? '' : ' e TVmaze') + '. Restano salvati su questo dispositivo.' : 'Trama, cast con i ruoli, regia, dove vederl' + (isF ? 'o' : 'a') + ' oggi in Italia, voti di IMDb, Rotten Tomatoes e Metacritic, recensioni. Claude li cerca sul web solo quando tocchi il pulsante; il risultato resta salvato su questo dispositivo e può contenere errori.'));
+    if (window.Standalone && !st && !busy && !msg && !(fq && fq.busy) && !AUTO.has(key) && navigator.onLine !== false) { AUTO.add(key); setTimeout(() => { if (sheet && !FULL[key] && !(fq && fq.busy)) askFull(key, m); }, 0); }
     if (busy) box.append(h('div', { class: 'row' }, h('span', { class: 'spin' }), h('span', { class: 'note', role: 'status' }, window.Standalone ? 'Scarico la scheda…' : 'Claude cerca sul web. Può volerci fino a un minuto.')),
       h('button', { class: 'btn ghost small', type: 'button', 'data-k': 'sc-stop', onclick: () => { if (fq) { if (fq.ac) fq.ac.abort(); fq.busy = false; fq.msg = ''; } renderSheet(); const b = $('sc-ask'); if (b) b.focus(); } }, 'Interrompi'));
     else {

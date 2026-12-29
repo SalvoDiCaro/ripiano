@@ -528,13 +528,16 @@ function applySnap(kind, snap) {
   if (first || again.length) syncShow();
   render(true);
 }
-async function initCloud() {
-  if (!(window.claude && window.claude.use)) { setSync('local'); return; }
+// ext: archivio fornito dalla versione indipendente ({ db, uid }), con la stessa forma di quello di Claude
+async function initCloud(ext) {
+  if (cloud.on) return;
+  if (!ext && !(window.claude && window.claude.use)) { setSync('local'); return; }
+  cloud.on = true;
   setSync('loading');
   let db = null, uid = null;
   try {
-    const [d, user] = await Promise.all([claude.use('db'), claude.use('user')]);
-    db = d; uid = user ? await user.id() : null;
+    if (ext) { db = ext.db; uid = ext.uid; }
+    else { const [d, user] = await Promise.all([claude.use('db'), claude.use('user')]); db = d; uid = user ? await user.id() : null; }
   } catch (e) {}
   if (!db || !uid) { setSync('local'); unboot(); return; }
   const base = 'data/users/' + uid + '/lists/';

@@ -211,14 +211,15 @@
   scan(document.body);
 
   // ---------- copia dei dati (esporta e ripristina) ----------
-  const SKIP = ['art2', 'gart'];
+  const SKIP = ['art2', 'gart', 'space'];
   function dump() { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(KEY) && !SKIP.includes(k.slice(KEY.length))) o[k.slice(KEY.length)] = localStorage.getItem(k); } return { app: 'ripiano', v: 1, at: new Date().toISOString(), data: o }; }
   function sheetDati(body) {
-    $('sheet-title').textContent = 'Copia dei dati';
+    $('sheet-title').textContent = 'Dati e condivisione';
     const n = k => Object.keys((typeof S !== 'undefined' && S[k]) || {}).length;
     const msg = h('p', { class: 'note', role: 'status', id: 'dati-msg' }, sheet.msg || '');
-    body.append(...[
-      h('p', { class: 'note' }, 'Serie, film e giochi sono salvati solo su questo telefono. Con una copia li metti al sicuro o li porti su un altro telefono.'),
+    body.append(...shareBox(), ...[
+      h('h2', { class: 'sec' }, 'Copia su file'),
+      h('p', { class: 'note' }, 'Una copia su file mette i dati al sicuro, anche senza condivisione.'),
       h('p', { class: 'num' }, n('shows') + ' serie · ' + n('films') + ' film · ' + n('games') + ' giochi'),
       h('button', { class: 'btn', type: 'button', onclick: () => {
         const blob = new Blob([JSON.stringify(dump())], { type: 'application/json' }), a = h('a', { href: URL.createObjectURL(blob), download: 'ripiano-' + day() + '.json' });
@@ -237,10 +238,87 @@
         } catch (x) { sheet.pending = null; sheet.msg = 'Questo file non è una copia di Ripiano.'; renderSheet(); }
       } }),
       sheet.pending ? h('button', { class: 'btn ghost danger', type: 'button', onclick: () => {
-        try { for (const k in sheet.pending.data) if (typeof sheet.pending.data[k] === 'string') localStorage.setItem(KEY + k, sheet.pending.data[k]); localStorage.removeItem(KEY + 'dirty'); location.reload(); }
+        try { for (const k in sheet.pending.data) if (typeof sheet.pending.data[k] === 'string') localStorage.setItem(KEY + k, sheet.pending.data[k]); localStorage.removeItem(KEY + 'dirty'); if (SPACE) linkTo(SPACE); else location.reload(); }
         catch (x) { sheet.msg = 'Spazio insufficiente su questo telefono.'; renderSheet(); }
       } }, 'Sostituisci i dati di questo telefono') : null,
       msg].filter(Boolean));
+  }
+
+  // ---------- scaffale condiviso tra più telefoni ----------
+  // Un codice segreto (lo "scaffale") scelto sul primo telefono e inserito sugli altri: chi ha il codice legge e scrive gli stessi dati.
+  // I dati stanno in un database Supabase, raggiunto solo con due funzioni (leggi dal numero di revisione, scrivi un documento).
+  const SB = { url: 'https://qmllgvmqwunbxajkfrqy.supabase.co', key: 'sb_publishable_raYQz2Rm5ZVgWuMflbTISQ_sGWYC4B7' };
+  const SPACE = (() => { const v = ls.get('space'); return typeof v === 'string' && /^[A-Z2-9]{24,40}$/.test(v) ? v : ''; })();
+  const sbOn = /^https:/.test(SB.url);
+  async function rpc(fn, args) {
+    let r;
+    try { r = await fetch(SB.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: SB.key, Authorization: 'Bearer ' + SB.key, 'Content-Type': 'application/json' }, body: JSON.stringify(args) }); }
+    catch (e) { throw { code: 'unavailable' }; }
+    if (!r.ok) { let m = ''; try { m = (await r.json()).message || ''; } catch (e) {} throw { code: /quota/.test(m) ? 'quota_exceeded' : r.status >= 500 || r.status === 429 ? 'unavailable' : 'error' }; }
+    return r.json();
+  }
+  function makeDb(space) {
+    const cols = {}; let rev = 0, started = false, busy = false, timer = 0, failed = false;
+    const fire = kinds => { for (const k of kinds) { const c = cols[k]; if (!c || !c.cb) continue; c.cb({ metadata: { fromCache: false }, docs: Object.keys(c.map).map(id => ({ id, data: () => c.map[id] })) }); } };
+    async function pull(first) {
+      if (busy) return; busy = true;
+      try {
+        const touched = new Set(); let since = first ? 0 : Math.max(0, rev - 20), n;
+        do {
+          const rows = await rpc('ripiano_pull', { p_space: space, p_since: since }); n = rows.length;
+          for (const x of rows) {
+            since = Math.max(since, Number(x.rev)); const c = cols[x.kind]; if (!c) continue;
+            if (c.revs[x.id] === Number(x.rev)) continue;
+            c.revs[x.id] = Number(x.rev); touched.add(x.kind);
+            if (x.deleted || !x.data) delete c.map[x.id]; else c.map[x.id] = x.data;
+          }
+        } while (n >= 1000);
+        rev = Math.max(rev, since); failed = false;
+        fire(first ? Object.keys(cols) : touched);
+      } catch (e) { if (first && !failed) { failed = true; for (const k in cols) if (cols[k].err) cols[k].err(e); } }
+      busy = false;
+    }
+    function start() {
+      if (started) return; started = true;
+      setTimeout(() => pull(true), 0);
+      const tick = () => { clearTimeout(timer); timer = setTimeout(async () => { if (!document.hidden) await pull(failed); tick(); }, 15000); };
+      tick();
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(failed); });
+      addEventListener('online', () => pull(failed));
+    }
+    return { collection(path) {
+      const kind = path.split('/').pop(), c = cols[kind] = { map: {}, revs: {}, cb: null, err: null };
+      const put = async (id, data) => { const r = Number(await rpc('ripiano_push', { p_space: space, p_kind: kind, p_id: id, p_data: data })); c.revs[id] = r; if (data) c.map[id] = data; else delete c.map[id]; };
+      return { onSnapshot(cb, err) { c.cb = cb; c.err = err; start(); }, doc: id => ({ set: data => put(id, data), delete: () => put(id, null) }) };
+    } };
+  }
+  function newCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', u = crypto.getRandomValues(new Uint8Array(28)); let s = ''; for (const b of u) s += A[b % 32]; return s; }
+  // prima di collegarsi tutto quello che c'è qui viene segnato "da inviare": si unisce a quello dello scaffale, niente va perso
+  function linkTo(code) {
+    const d = ls.get('dirty') || {};
+    for (const k of ['shows', 'films', 'games']) { const all = ls.get(k) || {}; d[k] = d[k] && typeof d[k] === 'object' ? d[k] : {}; for (const id in all) if (!d[k][id]) d[k][id] = 1; }
+    ls.set('dirty', d); ls.set('space', code); location.reload();
+  }
+  function shareBox() {
+    if (!sbOn) return [];
+    const show = c => c.replace(/(.{4})/g, '$1 ').trim();
+    if (SPACE) return [
+      h('h2', { class: 'sec' }, 'Scaffale condiviso'),
+      h('p', { class: 'note' }, 'Questo telefono è collegato. Sull\'altro telefono apri Ripiano, tocca in alto lo stato dei dati e inserisci questo codice in "Ho già un codice".'),
+      h('p', { class: 'num sa-code' }, show(SPACE)),
+      h('button', { class: 'btn', type: 'button', onclick: async e => { try { if (navigator.share) await navigator.share({ text: SPACE }); else { await navigator.clipboard.writeText(SPACE); e.target.textContent = 'Codice copiato'; } } catch (x) {} } }, 'Invia il codice'),
+      h('p', { class: 'note' }, 'Chi ha il codice vede e modifica gli stessi dati: mandalo solo a chi deve usarli.'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => { localStorage.removeItem(KEY + 'space'); location.reload(); } }, 'Scollega questo telefono')];
+    const inp = h('input', { class: 'field', type: 'text', id: 'sa-join', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: 'Codice dell\'altro telefono', 'aria-label': 'Codice dello scaffale condiviso' });
+    const err = h('p', { class: 'note', role: 'status' }, '');
+    return [
+      h('h2', { class: 'sec' }, 'Condividi tra due telefoni'),
+      h('p', { class: 'note' }, 'Serie, film e giochi sono salvati solo su questo telefono. Con uno scaffale condiviso li vedete e li aggiornate in due.'),
+      h('button', { class: 'btn', type: 'button', onclick: () => linkTo(newCode()) }, 'Crea lo scaffale condiviso'),
+      h('p', { class: 'note' }, 'Ho già un codice'),
+      inp,
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => { const c = inp.value.toUpperCase().replace(/[^A-Z2-9]/g, ''); if (c.length < 24 || c.length > 40) { err.textContent = 'Il codice non è completo: controlla di averlo copiato tutto.'; return; } linkTo(c); } }, 'Collega questo telefono'),
+      err];
   }
 
   // ---------- agganci ----------
@@ -249,12 +327,13 @@
   // l'indicatore di sincronizzazione diventa il pulsante della copia dei dati
   const sync = document.getElementById('sync');
   if (sync) {
-    const label = () => { if (sync.dataset.s !== 'dati') { sync.dataset.s = 'dati'; sync.textContent = 'Copia dei dati'; sync.setAttribute('aria-label', 'Copia dei dati: salvati solo su questo telefono'); } };
+    const label = () => { if (SPACE && sbOn) return; if (sync.dataset.s !== 'dati') { sync.dataset.s = 'dati'; sync.textContent = 'Copia dei dati'; sync.setAttribute('aria-label', 'Copia dei dati: salvati solo su questo telefono'); } };
     new MutationObserver(label).observe(sync, { childList: true, attributes: true, attributeFilter: ['data-s'] });
     label();
     sync.addEventListener('click', e => { e.stopImmediatePropagation(); e.preventDefault(); if (typeof openSheet === 'function') openSheet({ type: 'dati' }); }, true);
     sync.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.stopImmediatePropagation(); e.preventDefault(); openSheet({ type: 'dati' }); } }, true);
   }
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (SPACE && sbOn && typeof initCloud === 'function') initCloud({ db: makeDb(SPACE), uid: 's' });
   if (typeof render === 'function') render(true);
 })();

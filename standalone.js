@@ -258,10 +258,10 @@
     return r.json();
   }
   function makeDb(space) {
-    const cols = {}; let rev = 0, started = false, busy = false, timer = 0, failed = false;
+    const cols = {}; let rev = 0, started = false, busy = false, more = false, timer = 0, failed = false;
     const fire = kinds => { for (const k of kinds) { const c = cols[k]; if (!c || !c.cb) continue; c.cb({ metadata: { fromCache: false }, docs: Object.keys(c.map).map(id => ({ id, data: () => c.map[id] })) }); } };
     async function pull(first) {
-      if (busy) return; busy = true;
+      if (busy) { more = true; return; } busy = true;
       try {
         const touched = new Set(); let since = first ? 0 : Math.max(0, rev - 20), n;
         do {
@@ -277,19 +277,36 @@
         fire(first ? Object.keys(cols) : touched);
       } catch (e) { if (first && !failed) { failed = true; for (const k in cols) if (cols[k].err) cols[k].err(e); } }
       busy = false;
+      if (more) { more = false; pull(failed); }
     }
+    // Canale in tempo reale (Supabase Realtime): chi scrive avvisa, l'altro telefono legge subito. Il controllo periodico resta come riserva.
+    const live = { ws: null, ok: false, topic: '', ref: 0, beat: 0, back: 1000, again: 0 };
+    async function liveOpen() {
+      if (!('WebSocket' in window) || live.ws || document.hidden) return;
+      try {
+        if (!live.topic) { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ripiano:' + space)); live.topic = 'realtime:rip-' + [...new Uint8Array(d)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join(''); }
+        if (live.ws) return;
+        const ws = live.ws = new WebSocket(SB.url.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + SB.key + '&vsn=1.0.0');
+        ws.onopen = () => { ws.send(JSON.stringify({ topic: live.topic, event: 'phx_join', payload: { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, private: false } }, ref: String(++live.ref), join_ref: '1' })); clearInterval(live.beat); live.beat = setInterval(() => { try { ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++live.ref) })); } catch (e) {} }, 25000); };
+        ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.topic !== live.topic) return; if (m.event === 'phx_reply' && m.payload && m.payload.status === 'ok' && !live.ok) { live.ok = true; live.back = 1000; pull(failed); } else if (m.event === 'broadcast') pull(failed); else if (m.event === 'phx_error' || m.event === 'phx_close') { try { ws.close(); } catch (x) {} } };
+        ws.onclose = ws.onerror = () => { if (live.ws !== ws) return; live.ws = null; live.ok = false; clearInterval(live.beat); clearTimeout(live.again); live.again = setTimeout(liveOpen, live.back); live.back = Math.min(live.back * 2, 60000); };
+      } catch (e) { live.ws = null; }
+    }
+    let tellT = 0;
+    function tell() { clearTimeout(tellT); tellT = setTimeout(() => { if (live.ok && live.ws && live.ws.readyState === 1) { try { live.ws.send(JSON.stringify({ topic: live.topic, event: 'broadcast', payload: { type: 'broadcast', event: 'chg', payload: {} }, ref: String(++live.ref), join_ref: '1' })); } catch (e) {} } }, 150); }
     function start() {
       if (started) return; started = true;
       setTimeout(() => pull(true), 0);
-      const tick = () => { clearTimeout(timer); timer = setTimeout(async () => { if (!document.hidden) await pull(failed); tick(); }, 5000); };
+      liveOpen();
+      const tick = () => { clearTimeout(timer); timer = setTimeout(async () => { if (!document.hidden) await pull(failed); tick(); }, live.ok ? 20000 : 5000); };
       tick();
-      document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(failed); });
-      addEventListener('online', () => pull(failed));
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) { pull(failed); liveOpen(); } });
+      addEventListener('online', () => { pull(failed); liveOpen(); });
       addEventListener('focus', () => pull(failed)); addEventListener('pageshow', () => pull(failed));
     }
     return { collection(path) {
       const kind = path.split('/').pop(), c = cols[kind] = { map: {}, revs: {}, cb: null, err: null };
-      const put = async (id, data) => { const r = Number(await rpc('ripiano_push', { p_space: space, p_kind: kind, p_id: id, p_data: data })); c.revs[id] = r; if (data) c.map[id] = data; else delete c.map[id]; };
+      const put = async (id, data) => { const r = Number(await rpc('ripiano_push', { p_space: space, p_kind: kind, p_id: id, p_data: data })); c.revs[id] = r; if (data) c.map[id] = data; else delete c.map[id]; tell(); };
       return { onSnapshot(cb, err) { c.cb = cb; c.err = err; start(); }, doc: id => ({ set: data => put(id, data), delete: () => put(id, null) }) };
     } };
   }

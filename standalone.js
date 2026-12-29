@@ -106,10 +106,10 @@
   }
 
   // ---------- immagini vere sopra le copertine ----------
-  const ART = ls.get('art') || {};            // 'tipo:id' -> indirizzo ('' = cercata, non trovata)
+  const ART = ls.get('art2') || {};            // 'tipo:id' -> indirizzo ('' = cercata, non trovata)
   let artDirty = 0;
-  function artSave() { clearTimeout(artDirty); artDirty = setTimeout(() => { const k = Object.keys(ART); if (k.length > 4000) for (const x of k.slice(0, k.length - 4000)) delete ART[x]; ls.set('art', ART); }, 1500); }
-  const okImg = u => typeof u === 'string' && /^https:\/\/(upload\.wikimedia\.org|commons\.wikimedia\.org|static\.tvmaze\.com)\//.test(u);
+  function artSave() { clearTimeout(artDirty); artDirty = setTimeout(() => { const k = Object.keys(ART); if (k.length > 4000) for (const x of k.slice(0, k.length - 4000)) delete ART[x]; ls.set('art2', ART); }, 1500); }
+  const okImg = u => typeof u === 'string' && /^https:\/\/(upload\.wikimedia\.org|thumb\.wikimedia\.org|commons\.wikimedia\.org|static\.tvmaze\.com)\//.test(u);
   function paint(el, url) {
     if (!okImg(url) || el.querySelector('.sc-art')) return;
     const img = new Image(); img.className = 'sc-art'; img.alt = ''; img.decoding = 'async'; img.referrerPolicy = 'no-referrer';
@@ -168,6 +168,23 @@
     }).catch(() => { gamesP = null; return c && c.img ? c : { img: {}, en: {} }; });
     return gamesP;
   }
+  // serie: locandina da TVmaze cercata con l'id IMDb, una richiesta alla volta (limite del servizio); se manca, Wikipedia
+  const tvq = { list: [], busy: false, seen: new Map() };
+  function askTv(imdb, key) {
+    if (tvq.seen.has(imdb)) { tvq.seen.get(imdb).add(key); return; }
+    tvq.seen.set(imdb, new Set([key])); tvq.list.push(imdb); tvRun();
+  }
+  async function tvRun() {
+    if (tvq.busy) return; tvq.busy = true;
+    while (tvq.list.length) {
+      const imdb = tvq.list.shift(), keys = tvq.seen.get(imdb); let url = '', fail = false;
+      try { const r = await fetch(TVM + '/lookup/shows?imdb=' + imdb, { headers: { Accept: 'application/json' } }); if (r.ok) { const d = await r.json(); url = d && d.image && okImg(d.image.medium) ? d.image.medium : ''; } else if (r.status !== 404) fail = true; } catch (e) { fail = true; }
+      if (fail) { tvq.seen.delete(imdb); await new Promise(r => setTimeout(r, 4000)); continue; }
+      if (url) { for (const k of keys) ART[k] = url; artSave(); repaint(); } else for (const k of keys) askImdb(imdb, k);
+      await new Promise(r => setTimeout(r, 550));
+    }
+    tvq.busy = false;
+  }
   function want(el) {
     const key = el.dataset.art; if (!key) return;
     const i = key.indexOf(':'), kind = key.slice(0, i), id = key.slice(i + 1);
@@ -177,13 +194,13 @@
       // serie aggiunte prima (senza id): si prova l'abbinamento con il catalogo, se è già in memoria
       let tt = sh && isImdb(sh.imdb) ? sh.imdb : '';
       if (sh && !tt && window.Scopri && Scopri.findSeries && typeof CAT !== 'undefined' && CAT.series && CAT.series.rows) { try { const i = Scopri.findSeries(sh); if (i >= 0) tt = CAT.series.rows[i].id; } catch (e) {} }
-      if (tt) { if (ART[key]) return paint(el, ART[key]); if (ART[key] !== '') askImdb(tt, key); }
+      if (tt) { if (ART[key]) return paint(el, ART[key]); if (ART[key] !== '') askTv(tt, key); }
       return;
     }
     if (ART[key]) return paint(el, ART[key]);
     if (ART[key] === '') return;
     if (kind === 'games') { gamesArt().then(m => { const f = m.img[id]; if (f) { ART[key] = 'https://commons.wikimedia.org/wiki/Special:FilePath/' + f + '?width=240'; artSave(); if (el.isConnected) paint(el, ART[key]); } else if (m.en[id]) askPage(m.en[id], key); }); return; }
-    if (isImdb(id)) askImdb(id, key);
+    if (isImdb(id)) { if (kind === 'series') askTv(id, key); else askImdb(id, key); }
   }
   const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); want(e.target); } }, { rootMargin: '300px' }) : null;
   function scan(root) {
@@ -194,7 +211,7 @@
   scan(document.body);
 
   // ---------- copia dei dati (esporta e ripristina) ----------
-  const SKIP = ['art', 'gart'];
+  const SKIP = ['art2', 'gart'];
   function dump() { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(KEY) && !SKIP.includes(k.slice(KEY.length))) o[k.slice(KEY.length)] = localStorage.getItem(k); } return { app: 'ripiano', v: 1, at: new Date().toISOString(), data: o }; }
   function sheetDati(body) {
     $('sheet-title').textContent = 'Copia dei dati';

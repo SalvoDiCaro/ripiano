@@ -441,7 +441,7 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
         h('div', { class: 'sc-side' },
           h('div', { class: 'rank num', role: 'img', 'aria-label': r.avg ? 'Voto IMDb ' + dec(r.avg) + ' su ' + num(r.users) + ' voti' : 'Nessun voto IMDb' }, r.avg ? dec(r.avg) : '\u2013', h('small', {}, r.users ? kvotes(r.users) : 'IMDb')),
           isF ? fx(h('button', { class: 'own', 'data-k': 'own-' + r.id, 'aria-pressed': mine.own ? 'true' : 'false', 'aria-label': SHELF.film.ownAria[mine.own ? 1 : 0] + r.name, onclick: () => setItem('films', r.id, { name: r.name, year: r.year }, { own: !mine.own }) }, mine.own ? SHELF.film.owned : SHELF.film.own), 'own:films:' + r.id, 'fx-on', 'fx-off')
-            : window.Standalone ? (followed ? h('span', { class: 'pill ok sc-tua' }, '✓ Tua') : h('div', { class: 'sc-two' }, twoBtns(r, 'own')))
+            : window.Standalone ? (followed ? h('span', { class: 'pill ok sc-tua' }, '✓ In lista') : h('div', { class: 'sc-two' }, twoBtns(r, 'own')))
             : fx(h('button', { class: 'own', 'data-k': 'own-' + r.id, 'aria-pressed': saved ? 'true' : 'false', 'aria-label': (saved ? 'Togli dalle salvate ' : 'Salva tra quelle da vedere ') + r.name, onclick: () => toggleSWish(r) }, saved ? '✓ Salvata' : 'Salva'), 'own:series:' + r.id, 'fx-on', 'fx-off')));
     };
     ui.refresh = soft => {

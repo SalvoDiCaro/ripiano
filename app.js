@@ -1225,7 +1225,7 @@ function viewVedere(root) {
   root.append(h('div', { class: 'bar' }, h('button', { class: 'btn', style: 'flex:1', onclick: () => openSheet({ type: 'add' }) }, '+ Aggiungi una serie')));
   if (!Object.keys(S.shows).length) { root.append(waiting('shows') ? skel(4) : emptyShows()); return; }
   if (!rows.length) root.append(h('div', { class: 'empty' }, h('h3', {}, 'Sei in pari con tutto.'), h('p', {}, 'Nessun episodio uscito ti aspetta. Guarda In uscita per sapere quando arriva il prossimo.')));
-  if (started.length) root.append(h('h2', { class: 'sec' }, 'Stai guardando', h('span', { class: 'num' }, (n => (started.length === 1 ? '1 serie' : started.length + ' serie') + ' · ' + (n === 1 ? '1 episodio' : n + ' episodi') + ' da vedere')(started.reduce((a, r) => a + r.sm.todo.length, 0)))), h('div', { class: 'list' }, started.map(card)));
+  if (started.length) root.append(h('h2', { class: 'sec' }, 'Stai guardando', h('span', { class: 'num' }, started.length === 1 ? '1 serie' : started.length + ' serie')), h('div', { class: 'list' }, started.map(card)));
   if (fresh.length) root.append(h('h2', { class: 'sec' }, 'Da iniziare'), h('div', { class: 'list' }, fresh.map(card)));
 }
 function emptyShows() {
@@ -1670,7 +1670,7 @@ function segFix() { for (const t in SEGS) if (!SEGS[t].some(x => x[0] === S.seg[
 const SEGS = { serie: [['vedere', 'Da vedere'], ['uscita', 'In uscita'], ['tutte', 'Tutte']], film: [['fcoll', 'I miei film'], ['fcat', 'Catalogo']], giochi: [['collezione', 'Collezione'], ['catalogo', 'Catalogo']] };
 const VIEWS = { vedere: viewVedere, uscita: viewUscita, tutte: viewTutte, collezione: viewCollezione, catalogo: viewCatalogo, fcoll: viewCollezione, fcat: viewCatalogo };
 function badge(k) {
-  if (k === 'vedere') { const n = Object.values(S.shows).reduce((a, s) => a + (onHold(s) ? 0 : summary(s).todo.length), 0); return n || ''; } // [extra] senza le serie in pausa o abbandonate
+  if (k === 'vedere') { const n = Object.values(S.shows).reduce((a, s) => a + (!onHold(s) && summary(s).todo.length ? 1 : 0), 0); return n || ''; /* quante serie hanno episodi da vedere, non quanti episodi */ } // [extra] senza le serie in pausa o abbandonate
   if (k === 'collezione') return Object.values(S.games).filter(listed).length || '';
   if (k === 'fcoll') return Object.values(S.films).filter(listed).length || '';
   return '';

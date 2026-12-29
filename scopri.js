@@ -201,6 +201,24 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
         render(true); openSheet({ type: 'vote', id: s.id });
       } }, 'Conferma'));
   };
+  // serie già in lista: il tuo voto e a che punto sei, al posto di un generico "tra le tue serie"
+  function mineLine(i) {
+    let sh = null; try { sh = Object.values(S.shows).find(x => seriesHits(x).includes(i)) || null; } catch (e) {}
+    if (!sh) return 'tra le tue serie';
+    const sm = summary(sh), r = okRate(sh.rate);
+    const st = sm.todo.length ? sm.todo.length + ' da vedere' : sm.total && sm.seen === sm.total ? 'vista tutta' : sm.seen ? 'in pari' : 'da iniziare';
+    return (r != null ? 'Il tuo voto: ' + dec(r) + ' · ' : '') + st;
+  }
+  // film segnato come visto da Scopri: stessa domanda sul voto delle serie, che si può saltare
+  SHEETS.fvote = body => {
+    const f = S.films[sheet.id]; if (!f) { closeSheet(); return; }
+    $('sheet-title').textContent = 'Che voto gli dai?';
+    const cur = okRate(f.rate), set = n => { setItem('films', sheet.id, { name: f.name, year: f.year }, { rate: n }); renderSheet(); };
+    body.append(...[h('p', { class: 'note' }, f.name + ' è tra i film visti. Se vuoi, dagli un voto.'),
+      h('div', { class: 'votes' }, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => h('button', { class: 'num', type: 'button', 'data-k': 'qv' + n, 'aria-pressed': cur != null && Math.floor(cur) === n ? 'true' : 'false', 'aria-label': 'Voto ' + n, onclick: () => set(n) }, n)).concat(halfBtn(cur, set))),
+      cur != null ? h('p', { class: 'note num', role: 'status' }, 'Il tuo voto: ' + dec(cur) + ' su 10. Tocca +\u00bd per il mezzo punto.') : null,
+      h('button', { class: cur != null ? 'btn' : 'btn ghost', type: 'button', 'data-k': 'qskip', onclick: () => closeSheet() }, cur != null ? 'Fatto' : 'Salta, lo voto dopo')].filter(Boolean));
+  };
   const twoBtns = (r, cls) => { const q = QA[r.id]; return [['wish', 'Da vedere', 'Aggiungi a quelle da vedere '], ['seen', 'Vista', 'Segna come vista ']].map(([m, t, a]) => h('button', { class: cls, type: 'button', 'data-k': m + '-' + r.id, disabled: !!q, 'aria-label': a + r.name, onclick: () => quickAdd(r, m) }, q === m ? '…' : t)); };
   SHEETS.vote = body => {
     const c = S.shows[sheet.id]; if (!c) { closeSheet(); return; }
@@ -437,10 +455,10 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
           h('span', { class: 'm num' }, l1.filter(Boolean).join(' · ')),
           h('span', { class: 'm' }, bits(r.g, GENRES).slice(0, 3).join(', ')),
           pv.length ? h('span', { class: 'm sc-pv' }, pv.slice(0, 3).join(', ')) : null,
-          mine.rate != null || mine.wish || followed ? h('span', { class: 'm sc-mine' }, [mine.rate != null ? 'Il tuo voto: ' + dec(mine.rate) : null, mine.wish ? 'da vedere' : null, followed ? 'tra le tue serie' : null].filter(Boolean).join(' · ')) : null),
+          mine.rate != null || mine.wish || followed ? h('span', { class: 'm sc-mine' }, [mine.rate != null ? 'Il tuo voto: ' + dec(mine.rate) : null, mine.wish ? 'da vedere' : null, followed ? mineLine(i) : null].filter(Boolean).join(' · ')) : null),
         h('div', { class: 'sc-side' },
           h('div', { class: 'rank num', role: 'img', 'aria-label': r.avg ? 'Voto IMDb ' + dec(r.avg) + ' su ' + num(r.users) + ' voti' : 'Nessun voto IMDb' }, r.avg ? dec(r.avg) : '\u2013', h('small', {}, r.users ? kvotes(r.users) : 'IMDb')),
-          isF ? fx(h('button', { class: 'own', 'data-k': 'own-' + r.id, 'aria-pressed': mine.own ? 'true' : 'false', 'aria-label': SHELF.film.ownAria[mine.own ? 1 : 0] + r.name, onclick: () => setItem('films', r.id, { name: r.name, year: r.year }, { own: !mine.own }) }, mine.own ? SHELF.film.owned : SHELF.film.own), 'own:films:' + r.id, 'fx-on', 'fx-off')
+          isF ? fx(h('button', { class: 'own', 'data-k': 'own-' + r.id, 'aria-pressed': mine.own ? 'true' : 'false', 'aria-label': SHELF.film.ownAria[mine.own ? 1 : 0] + r.name, onclick: () => { const on = !mine.own; setItem('films', r.id, { name: r.name, year: r.year }, { own: on }); if (on && window.Standalone && mine.rate == null && S.films[r.id]) openSheet({ type: 'fvote', id: r.id }); } }, mine.own ? SHELF.film.owned : SHELF.film.own), 'own:films:' + r.id, 'fx-on', 'fx-off')
             : window.Standalone ? (followed ? h('span', { class: 'pill ok sc-tua' }, '✓ In lista') : h('div', { class: 'sc-two' }, twoBtns(r, 'own')))
             : fx(h('button', { class: 'own', 'data-k': 'own-' + r.id, 'aria-pressed': saved ? 'true' : 'false', 'aria-label': (saved ? 'Togli dalle salvate ' : 'Salva tra quelle da vedere ') + r.name, onclick: () => toggleSWish(r) }, saved ? '✓ Salvata' : 'Salva'), 'own:series:' + r.id, 'fx-on', 'fx-off')));
     };

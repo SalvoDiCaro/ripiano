@@ -4,6 +4,8 @@
 .sc-tua{align-self:center}
 .sa-pick{position:relative;display:flex;justify-content:center;cursor:pointer}
 .sa-file{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+#sa-join,#dati-file{flex:none;width:100%;height:auto;min-height:48px;box-sizing:border-box}
+#dati-file{padding:10px 14px}
 .sa-logo{cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .sa-logo:active{opacity:.6}
 .sa-logo.sa-spin{opacity:.45;transition:opacity .2s}

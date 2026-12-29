@@ -1286,7 +1286,7 @@ function viewTutte(root) {
 
 // ---------- aggiornamento dati serie ----------
 let ctl = null, refreshing = '';
-async function refreshShow(show, signal) {
+async function refreshShow(show, signal, quiet) {
   const { raw } = await lookup((show.orig || show.title) + (show.year ? ' (' + show.year + ')' : ''), true, signal, show);
   const n = normShow(raw); if (!n) throw { code: 'invalid_json' };
   const cur = S.shows[show.id]; if (!cur) return;
@@ -1294,7 +1294,10 @@ async function refreshShow(show, signal) {
   // una risposta incompleta non cancella i dati buoni: i campi vuoti si saltano e, senza uno stato valido, resta quello di prima
   for (const k of ['orig', 'year', 'network', 'source']) if (!n[k]) delete n[k];
   if (!['running', 'ended', 'upcoming'].includes(raw.status) && cur.status) { n.status = cur.status; markTba(n.seasons, n.status); }
-  Object.assign(cur, n, { title: cur.title, updated: Date.now(), manual: false, est: false }); save('shows', cur.id); // [extra] est:false: i dati non sono più stimati
+  // confronto senza badare all'ordine delle chiavi, che il database condiviso può cambiare
+  const canon = x => JSON.stringify(x, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, q) => { o[q] = v[q]; return o; }, {}) : v);
+  if (quiet && canon(cur.seasons) === canon(n.seasons) && cur.status === n.status) return false;
+  Object.assign(cur, n, { title: cur.title, updated: Date.now(), manual: false, est: false }); save('shows', cur.id); return true; // [extra] est:false: i dati non sono più stimati
 }
 async function refreshAll() {
   if (refreshing) return;
@@ -1728,9 +1731,15 @@ function render(keepScroll) {
   if (!(keepScroll && same)) vedOrder = null; // ingresso nella vista: "Da vedere" si riordina
   // àncora: la prima card in vista deve restare dov'è dopo il ridisegno (le altezze delle card fuori schermo sono stimate, la sola posizione non basta)
   let anc = null;
-  if (keepScroll && same) {
+  const cardKey = c => { const v = c.querySelector('.sc-cov'); return c.dataset.flip || (v && v.dataset.art) || ''; };
+  if (keepScroll && same && top > 0) { // in cima all'elenco non serve: lì resta visibile la ricerca
     const mt = main.getBoundingClientRect().top, cs = root.querySelectorAll('.list > .card');
-    for (let i = 0; i < cs.length; i++) { const r = cs[i].getBoundingClientRect(); if (r.bottom > mt + 4) { if (r.height) anc = { i, off: r.top - mt, n: cs.length }; break; } }
+    for (let i = 0; i < cs.length; i++) {
+      const r = cs[i].getBoundingClientRect(); if (r.bottom <= mt + 4) continue;
+      if (r.height) { anc = []; for (let k = i; k < Math.min(i + 6, cs.length); k++) { const id = cardKey(cs[k]); if (id) anc.push([id, cs[k].getBoundingClientRect().top - mt]); } }
+      break;
+    }
+    if (anc && !anc.length) anc = null;
   }
   const fk = same ? focusKey(root) : null;
   if (VIEWS[seg] === viewCatalogo && same && $('gq')) drawCatalog();
@@ -1738,7 +1747,12 @@ function render(keepScroll) {
   focusBack(root, fk);
   main.scrollTop = keepScroll ? top : 0;
   if (anc) {
-    const fix = () => { const cs = root.querySelectorAll('.list > .card'), c = cs[Math.min(anc.i, cs.length - 1)]; if (!c || root.dataset.k !== key) return; const d = c.getBoundingClientRect().top - main.getBoundingClientRect().top - anc.off; if (Math.abs(d) > 1) main.scrollTop += d; };
+    const fix = () => { // se la prima card non c'è più (filtrata o spostata) vale la successiva
+      if (root.dataset.k !== key) return;
+      const by = new Map(); for (const c of root.querySelectorAll('.list > .card')) { const id = cardKey(c); if (id && !by.has(id)) by.set(id, c); }
+      const a = anc.find(x => by.has(x[0])); if (!a) return;
+      const d = by.get(a[0]).getBoundingClientRect().top - main.getBoundingClientRect().top - a[1]; if (Math.abs(d) > 1) main.scrollTop += d;
+    };
     // le card vicine prendono l'altezza vera solo dopo il disegno: si ricontrolla per qualche istante, finché chi usa l'app non scorre da sé
     let live = true; const stop = () => { live = false; };
     for (const ev of ['wheel', 'touchstart', 'keydown']) main.addEventListener(ev, stop, { once: true, passive: true });

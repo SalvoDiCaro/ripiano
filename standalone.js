@@ -94,9 +94,9 @@
   }
   async function full(m, signal) {
     const out = { found: true, plot: '', directors: [], cast: [], streaming: [], rent: [], ratings: {}, reviews: [], sources: [] };
-    let imdb = isImdb(m.imdb) ? m.imdb : '', tv = null;
+    let imdb = isImdb(m.imdb) ? m.imdb : '', tv = null, down = null; // down: la rete o un servizio non rispondono
     if (m.kind !== 'films') {
-      try { tv = await tvFind(m.name + (m.alt ? ' / ' + m.alt : ''), { imdb }, signal); } catch (e) { if (e && e.code === 'cancelled') throw e; }
+      try { tv = await tvFind(m.name + (m.alt ? ' / ' + m.alt : ''), { imdb }, signal); } catch (e) { if (e && e.code === 'cancelled') throw e; down = e; }
       if (tv) {
         if (!imdb && tv.externals && isImdb(tv.externals.imdb)) imdb = tv.externals.imdb;
         try { const c = await getJSON(TVM + '/shows/' + tv.id + '/cast', signal); out.cast = (c || []).slice(0, 10).map(x => ({ name: x.person && x.person.name, role: x.character && x.character.name })).filter(x => x.name); } catch (e) { if (e && e.code === 'cancelled') throw e; }
@@ -104,7 +104,7 @@
       }
     }
     let w = null;
-    if (imdb) { try { w = await wikiFacts(imdb, signal); } catch (e) { if (e && e.code === 'cancelled') throw e; } }
+    if (imdb) { try { w = await wikiFacts(imdb, signal); } catch (e) { if (e && e.code === 'cancelled') throw e; down = e; } }
     if (w) {
       out.directors = w.dir.slice(0, 4);
       if (!out.cast.length) out.cast = w.cast.slice(0, 10).map(name => ({ name, role: '' }));
@@ -112,7 +112,7 @@
       if (s) { out.plot = s.text; if (s.url) out.sources.unshift(s.url); }
     }
     if (!out.plot && tv && tv.summary) out.plot = strip(tv.summary);
-    if (!out.plot && !out.cast.length) return { found: false };
+    if (!out.plot && !out.cast.length) { if (down) throw down; return { found: false }; }
     return out;
   }
 
@@ -336,7 +336,7 @@
   }
 
   // ---------- copia dei dati (esporta e ripristina) ----------
-  const SKIP = ['art2', 'gart', 'gart2', 'artv', 'space'];
+  const SKIP = ['autoref', 'art2', 'gart', 'gart2', 'artv', 'space'];
   function dump() { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(KEY) && !SKIP.includes(k.slice(KEY.length))) o[k.slice(KEY.length)] = localStorage.getItem(k); } return { app: 'ripiano', v: 1, at: new Date().toISOString(), data: o }; }
   function sheetDati(body) {
     $('sheet-title').textContent = 'Dati e condivisione';
@@ -465,6 +465,31 @@
   }
 
   // ---------- agganci ----------
+  // ---------- date ed episodi nuovi, da soli ----------
+  // Per le serie non finite: al massimo un controllo ogni 12 ore per serie, una richiesta alla volta. Si salva solo se è cambiato qualcosa.
+  let autoOn = false;
+  async function autoRefresh() {
+    if (autoOn || document.hidden || navigator.onLine === false || typeof refreshShow !== 'function' || refreshing) return;
+    if (SPACE && sbOn && !cloud.ready.shows) return; // prima i dati dello scaffale
+    autoOn = true;
+    const seen = ls.get('autoref') || {}, now = Date.now(), news = [];
+    try {
+      for (const id in seen) if (!S.shows[id]) delete seen[id];
+      for (const s of Object.values(S.shows).filter(x => x.status !== 'ended' && !x.manual && x.hold !== 'stop' && now - (seen[x.id] || 0) > 432e5)) {
+        if (document.hidden || refreshing) break;
+        const before = summary(s).total;
+        try { const ch = await refreshShow(s, undefined, true); seen[s.id] = Date.now(); const c = S.shows[s.id]; if (ch && c && summary(c).total > before) news.push(c.title); }
+        catch (e) { if (e && (e.code === 'net' || e.code === 'rate_limited')) break; seen[s.id] = Date.now(); }
+        ls.set('autoref', seen);
+        await new Promise(r => setTimeout(r, 700));
+      }
+    } catch (e) {}
+    autoOn = false;
+    if (news.length) { render(true); toast('Nuovi episodi annunciati: ' + news.slice(0, 3).join(', ') + (news.length > 3 ? ' e altre ' + (news.length - 3) : '')); }
+  }
+  setTimeout(autoRefresh, 6000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(autoRefresh, 3000); });
+
   window.Standalone = { lookup, full, version: 1 };
   if (typeof SHEETS !== 'undefined') SHEETS.dati = sheetDati;
   // l'indicatore di sincronizzazione diventa il pulsante della copia dei dati

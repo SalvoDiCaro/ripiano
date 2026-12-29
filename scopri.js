@@ -130,8 +130,11 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
   const titleRows = k => exactRows('series', k);
   const SH = new Map(); // serie dell'utente -> righe abbinate
   function seriesHits(show) {
-    const ck = CAT.series.gen + '|' + show.id + '|' + show.title + '|' + (show.orig || '') + '|' + (show.year || '');
+    const ck = CAT.series.gen + '|' + show.id + '|' + show.title + '|' + (show.orig || '') + '|' + (show.year || '') + '|' + (show.imdb || '');
     let out = SH.get(ck); if (out) return out;
+    // con l'id IMDb l'abbinamento è certo: niente confronto dei titoli
+    const byId = show.imdb && CAT.series.idx ? CAT.series.idx.get(show.imdb) : null;
+    if (byId != null) { out = [byId]; SH.set(ck, out); return out; }
     const rows = CAT.series.rows, all = [];
     for (const t of [show.title, show.orig]) {
       const k = t && norm(t); if (!k) continue;
@@ -183,22 +186,29 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
   async function quickAdd(r, mode) {
     if (QA[r.id]) return; QA[r.id] = mode; render(true); if (sheet) renderSheet();
     let n = null;
-    try { const got = await lookup(r.name + (r.alt ? ' / ' + r.alt : '') + (r.year ? ' (' + r.year + ')' : ''), false, undefined, r); n = normShow(got && got.raw); } catch (e) {}
+    try { const got = await lookup(r.name + (r.alt ? ' / ' + r.alt : '') + (r.year ? ' (' + r.year + ')' : ''), false, undefined, r); n = normShow(got && got.raw); if (n && /^tt\d{5,10}$/.test(r.id)) n.imdb = r.id; } catch (e) {}
     delete QA[r.id]; fxBuzz(8); render(true);
     if (!n) { if (sheet) renderSheet(); toast('Non riesco a scaricare gli episodi di ' + r.name + '. Controlla la connessione e riprova.'); return; }
     const unsave = () => { if (SW[r.id]) { delete SW[r.id]; swVer++; LS.set('swish', SW); } };
     if (mode === 'seen') { openSheet({ type: 'seenq', res: n, unsave, al: { mode: 'all' } }); return; } // tutta o fino a dove, poi il voto
     const s = addShow(clone(n), null); unsave(); render(true); if (sheet) renderSheet();
-    toast(s.title + ': aggiunta a quelle da vedere');
+    toast(s.title + ': aggiunta a quelle da vedere', () => { delete S.shows[s.id]; save('shows', s.id); render(true); });
   }
   SHEETS.seenq = body => {
     const n = sheet.res; if (!n) { closeSheet(); return; }
     $('sheet-title').textContent = n.title;
+    if (!epList({ seasons: n.seasons, status: n.status, watched: {} }).some(e => e.aired)) {
+      body.append(h('p', { class: 'note' }, 'Non è ancora uscito nessun episodio, quindi non c\'è niente da segnare come visto. Puoi metterla tra quelle da vedere.'),
+        h('button', { class: 'btn', type: 'button', 'data-k': 'seenwish', onclick: () => { const me = sheet, s = addShow(clone(n), null); if (me.unsave) me.unsave(); closeSheet(); render(true); toast(s.title + ': aggiunta a quelle da vedere'); } }, 'Aggiungi a quelle da vedere'));
+      return;
+    }
     body.append(h('p', { class: 'note' }, 'L\'hai vista tutta o sei arrivato a un certo punto?'),
       alreadySelect(() => ({ seasons: n.seasons, status: n.status })),
       h('button', { class: 'btn', type: 'button', 'data-k': 'seenok', onclick: () => {
         const me = sheet, s = addShow(clone(n), me.al); if (me.unsave) me.unsave();
-        render(true); openSheet({ type: 'vote', id: s.id });
+        render(true);
+        if (!me.al || me.al.mode === 'none') { closeSheet(); toast(s.title + ': aggiunta a quelle da vedere'); return; }
+        openSheet({ type: 'vote', id: s.id });
       } }, 'Conferma'));
   };
   // serie già in lista: il tuo voto e a che punto sei, al posto di un generico "tra le tue serie"
@@ -406,7 +416,7 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
     const panel = h('div', { class: 'sc-panel', id: 'sc-panel-' + kind },
       grp('La mia lista', h('div', { class: 'chips' },
         chip(isF ? 'Solo non visti' : 'Solo serie che non seguo', () => f.unseen, () => set({ unseen: !f.unseen })),
-        chip(isF ? 'Solo dalla lista da vedere' : 'Solo salvate', () => f.wish, () => set({ wish: !f.wish })))),
+        isF || !window.Standalone || f.wish || Object.keys(SW).length ? chip(isF ? 'Solo dalla lista da vedere' : 'Solo salvate', () => f.wish, () => set({ wish: !f.wish })) : null)),
       grp('Generi', h('div', { class: 'chips' }, gChips), allBtn, modeBtn),
       grp('Voto IMDb minimo', h('div', { class: 'chips' }, MINS.map(v => chip(dec(v) + '+', () => f.min === v, () => set({ min: f.min === v ? 0 : v }), 'num')))),
       grp('Quanti voti ha', h('div', { class: 'chips' }, VOTES[kind].map(v => vr(v[1], v[2], v[3]))), h('p', { class: 'note' }, isF ? 'Di nicchia: meno di 5.000 voti. Noti: almeno 20.000. Molto popolari: almeno 200.000.' : 'Di nicchia: meno di 3.000 voti. Note: almeno 10.000. Molto popolari: almeno 100.000.')),
@@ -458,7 +468,7 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
           mine.rate != null || mine.wish || followed ? h('span', { class: 'm sc-mine' }, [mine.rate != null ? 'Il tuo voto: ' + dec(mine.rate) : null, mine.wish ? 'da vedere' : null, followed ? mineLine(i) : null].filter(Boolean).join(' · ')) : null),
         h('div', { class: 'sc-side' },
           h('div', { class: 'rank num', role: 'img', 'aria-label': r.avg ? 'Voto IMDb ' + dec(r.avg) + ' su ' + num(r.users) + ' voti' : 'Nessun voto IMDb' }, r.avg ? dec(r.avg) : '\u2013', h('small', {}, r.users ? kvotes(r.users) : 'IMDb')),
-          isF ? fx(h('button', { class: 'own', 'data-k': 'own-' + r.id, 'aria-pressed': mine.own ? 'true' : 'false', 'aria-label': SHELF.film.ownAria[mine.own ? 1 : 0] + r.name, onclick: () => { const on = !mine.own; setItem('films', r.id, { name: r.name, year: r.year }, { own: on }); if (on && window.Standalone && mine.rate == null && S.films[r.id]) openSheet({ type: 'fvote', id: r.id }); } }, mine.own ? SHELF.film.owned : SHELF.film.own), 'own:films:' + r.id, 'fx-on', 'fx-off')
+          isF ? (window.Standalone && !mine.own ? h('div', { class: 'sc-two' }, h('button', { class: 'own', type: 'button', 'data-k': 'wish-' + r.id, 'aria-pressed': mine.wish ? 'true' : 'false', 'aria-label': (mine.wish ? 'Togli da quelli da vedere ' : 'Metti tra quelli da vedere ') + r.name, onclick: () => setItem('films', r.id, { name: r.name, year: r.year }, { wish: !mine.wish }) }, 'Da vedere'), fx(h('button', { class: 'own', 'data-k': 'own-' + r.id, 'aria-pressed': mine.own ? 'true' : 'false', 'aria-label': SHELF.film.ownAria[mine.own ? 1 : 0] + r.name, onclick: () => { const on = !mine.own; setItem('films', r.id, { name: r.name, year: r.year }, { own: on }); if (on && window.Standalone && mine.rate == null && S.films[r.id]) openSheet({ type: 'fvote', id: r.id }); } }, mine.own ? SHELF.film.owned : SHELF.film.own), 'own:films:' + r.id, 'fx-on', 'fx-off')) : fx(h('button', { class: 'own', 'data-k': 'own-' + r.id, 'aria-pressed': mine.own ? 'true' : 'false', 'aria-label': SHELF.film.ownAria[mine.own ? 1 : 0] + r.name, onclick: () => { const on = !mine.own; setItem('films', r.id, { name: r.name, year: r.year }, { own: on }); if (on && window.Standalone && mine.rate == null && S.films[r.id]) openSheet({ type: 'fvote', id: r.id }); } }, mine.own ? SHELF.film.owned : SHELF.film.own), 'own:films:' + r.id, 'fx-on', 'fx-off'))
             : window.Standalone ? (followed ? h('span', { class: 'pill ok sc-tua' }, '✓ In lista') : h('div', { class: 'sc-two' }, twoBtns(r, 'own')))
             : fx(h('button', { class: 'own', 'data-k': 'own-' + r.id, 'aria-pressed': saved ? 'true' : 'false', 'aria-label': (saved ? 'Togli dalle salvate ' : 'Salva tra quelle da vedere ') + r.name, onclick: () => toggleSWish(r) }, saved ? '✓ Salvata' : 'Salva'), 'own:series:' + r.id, 'fx-on', 'fx-off')));
     };
@@ -727,7 +737,7 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
         : window.Standalone ? [twoBtns(r, 'chip'), h('button', { class: 'chip', type: 'button', id: 'sc-follow', onclick: () => { openSheet({ type: 'add', q: r.name }); if (sheet && sheet.run) sheet.run(r.name, r); } }, 'Sono a metà: scelgo l\'episodio')]
 : h('button', { class: 'chip', type: 'button', id: 'sc-follow', onclick: () => { openSheet({ type: 'add', q: r.name }); if (sheet && sheet.run) sheet.run(r.name, r); } }, 'Aggiungi alle mie serie'),
       window.Standalone ? null : h('button', { class: 'chip', type: 'button', id: 'sc-save', 'aria-pressed': saved ? 'true' : 'false', 'aria-label': saved ? 'Salvata: togli dalle salvate' : 'Salva tra quelle da vedere', onclick: () => toggleSWish(r) }, saved ? '✓ Salvata' : 'Salva')));
-    if (!mineShow && window.Standalone) body.append(h('p', { class: 'note' }, 'Da vedere: la aggiunge alle tue serie. Vista: segna tutti gli episodi usciti e ti chiede il voto.'));
+    if (!mineShow && window.Standalone) body.append(h('p', { class: 'note' }, 'Da vedere: la aggiunge alle tue serie. Vista: ti chiede fin dove sei arrivato e il voto.'));
     else if (!mineShow) body.append(h('p', { class: 'note' }, 'Aggiungendola, Ripiano scarica stagioni, episodi e date. Le serie salvate restano su questo dispositivo: le ritrovi in fondo a Tutte e in Scopri.'));
     catBlock(body, 'series', r, hasFull(r.id));
     body.append(h('a', { href: 'https://www.imdb.com/title/' + r.id + '/', target: '_blank', rel: 'noopener' }, 'Apri la scheda su IMDb'));

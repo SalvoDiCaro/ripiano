@@ -326,7 +326,7 @@
           h('span', { class: 'm num' }, [e.f.year || null, e.re ? 'rivisto' : null].filter(Boolean).join(' · '))),
         rate != null ? h('span', { class: 'vote num', 'aria-label': 'Il tuo voto: ' + rate }, rate) : null));
     }
-    if (list.length > shown.length) root.append(h('button', { class: 'btn ghost', onclick: () => { st.dlimit += 60; render(true); } }, 'Mostra altri 60'));
+    if (list.length > shown.length) root.append(h('button', { class: 'btn ghost', onclick: e => { const from = st.dlimit, box = e.currentTarget.parentNode; st.dlimit += 60; render(true); const l = (box && box.isConnected ? box : document).querySelector('.list'); if (l) showNewFrom(l, from); } }, 'Mostra altri 60'));
     if (undated.length) {
       undated.sort((a, b) => a.name.localeCompare(b.name, 'it'));
       const inner = h('div', { class: 'in' }), fill = () => {
@@ -665,7 +665,7 @@
     const shown = ids.slice(0, st.limit);
     box.replaceChildren(...[h('h2', { class: 'sec', 'data-k': 'cf-n' }, num(ids.length) + (ids.length === 1 ? ' gioco adatto' : ' giochi adatti') + (q ? ' tra i risultati' : '')),
       ids.length ? h('div', { class: 'list' }, shown.map(i => { const r = c.rows[i]; return itemRow(cfg, r.id, r.name, r.year, cfg.meta(r), cfg.side(r)); })) : h('p', { class: 'note' }, 'Nessun gioco adatto. Prova a togliere un filtro.'),
-      ids.length > shown.length ? h('button', { class: 'btn ghost', onclick: () => { st.limit += 50; render(true); } }, 'Mostra altri 50') : null,
+      ids.length > shown.length ? h('button', { class: 'btn ghost', onclick: e => { const from = st.limit, box = e.currentTarget.parentNode; st.limit += 50; render(true); const l = (box && box.isConnected ? box : document).querySelector('.list'); if (l) showNewFrom(l, from); } }, 'Mostra altri 50') : null,
       h('p', { class: 'note' }, 'Con i filtri compaiono solo i giochi di cui si conoscono i dettagli (dati BoardGameGeek 2022-2023).')].filter(Boolean));
   };
   // peso dell'estrazione: i mai giocati e quelli fermi da più tempo escono più spesso

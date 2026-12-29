@@ -498,7 +498,7 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
         const id = 'c' + Date.now().toString(36); setItem('films', id, { name: nm, year: null }, { own: true, custom: true });
         toast(nm.slice(0, 60) + SHELF.film.added, () => { delete S.films[id]; save('films', id); render(true); });
       } }, 'Aggiungi "' + nm.slice(0, 30) + '" a mano'));
-      if (res.count > res.rows.length) more.append(h('button', { class: 'btn ghost', type: 'button', id: 'sc-more-' + kind, onclick: () => { ui.foc = { id: '', k: '', idx: ui.limit, own: false }; ui.limit += 50; ui.refresh(); } }, 'Mostra altri 50')); // il fuoco passa alla prima card nuova
+      if (res.count > res.rows.length) more.append(h('button', { class: 'btn ghost', type: 'button', id: 'sc-more-' + kind, onclick: () => { const from = ui.limit; ui.foc = { id: '', k: '', idx: from, own: false }; ui.limit += 50; ui.refresh(); showNewFrom(list, from); } }, 'Mostra altri 50')); // il fuoco passa alla prima card nuova
       more.append(h('p', { class: 'note' }, 'Voti IMDb del 27 dicembre 2026. Il voto pesato corregge i titoli con pochi voti avvicinandoli alla media del catalogo.'));
       ui.refocus();
     };

@@ -30,6 +30,11 @@ const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u03
 const clone = o => JSON.parse(JSON.stringify(o));
 const dec = n => String(n).replace('.', ',');
 // voti da 1 a 10, anche col mezzo punto (7,5)
+// Dopo "Mostra altri" l'elenco viene ridisegnato e la posizione salta: la prima card nuova viene riportata in cima alla vista.
+function showNewFrom(list, idx) {
+  const go = () => { const c = list && list.isConnected ? list.children[idx] : null; if (c) { try { c.scrollIntoView({ block: 'start' }); } catch (e) {} } };
+  requestAnimationFrame(() => { go(); requestAnimationFrame(go); });
+}
 const okRate = v => typeof v === 'number' && v >= 1 && v <= 10 && Number.isInteger(v * 2) ? v : null;
 // pulsante del mezzo punto accanto ai dieci voti: aggiunge o toglie mezzo punto al voto dato
 const halfBtn = (rate, set) => h('button', { class: 'num half', type: 'button', 'data-k': 'vhalf', disabled: rate == null || rate >= 10, 'aria-pressed': rate != null && rate % 1 ? 'true' : 'false', 'aria-label': rate != null && rate % 1 ? 'Togli il mezzo punto' : 'Aggiungi mezzo punto', onclick: () => { if (rate == null || rate >= 10) return; set(rate % 1 ? Math.floor(rate) : rate + 0.5); } }, '+½');
@@ -1616,7 +1621,7 @@ function drawCatalogIn(box) {
   else if (found && !c.full && c.moreErr) box.append(h('div', { class: 'row' }, h('span', { class: 'note', style: 'color:var(--warn)' }, 'Ricerca solo su titolo originale e italiano: gli altri titoli non sono arrivati.'), h('button', { class: 'btn ghost small', onclick: () => { catRetry(cfg.kind); drawCatalog(); } }, 'Riprova')));
   const nw = newOnes(catIds); catIds = nw.now;
   box.append(h('div', { class: 'list' }, shown.map(i => { const r = c.rows[i]; return nw.mark(itemRow(cfg, r.id, r.name, r.year, cfg.meta(r), cfg.side(r)), r.id); })));
-  if (total > shown.length) box.append(h('button', { class: 'btn ghost', onclick: () => { st.limit += 50; drawCatalog(); } }, 'Mostra altri 50'));
+  if (total > shown.length) box.append(h('button', { class: 'btn ghost', onclick: () => { const from = shown.length; st.limit += 50; drawCatalog(); showNewFrom(document.querySelector('#view .list'), from); } }, 'Mostra altri 50'));
   if (found) box.append(h('div', { class: 'row' }, h('span', { class: 'note' }, st.askMsg || (!c.full && c.moreErr && cfg.missLite) || cfg.miss),
     window.Standalone ? null : h('button', { class: 'btn ghost small', disabled: !!st.asking, onclick: () => askTitle(cfg, st) }, st.asking ? [h('span', { class: 'spin' }), 'Chiedo a Claude…'] : 'Titolo italiano? Chiedi a Claude l\'originale'), h('button', { class: 'btn ghost small', style: 'white-space:normal', onclick: () => addByHand(cfg.kind, q) }, 'Aggiungi "' + q.slice(0, 30) + '" a mano')));
   else box.append(h('p', { class: 'note' }, cfg.src));

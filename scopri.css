@@ -91,7 +91,7 @@
 .sc-full a,.sc-src a{display:inline-block;padding:13px 6px;margin:-13px -6px;text-underline-offset:3px}
 .sc-links{line-height:2}
 /* le card fuori schermo non vengono impaginate né dipinte: ogni ridisegno della pagina riattacca tutto l'elenco */
-.sc-card{content-visibility:auto;contain-intrinsic-size:auto 110px}
+.sc-card{content-visibility:auto;contain-intrinsic-size:auto 132px;scroll-margin-top:12px}
 .sc-hero.mini{align-items:center;gap:12px}
 .sc-hero.mini .sc-cov.sm{width:44px}
 .sc-hero.mini .sc-cov-i{font-size:18px}

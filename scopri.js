@@ -621,7 +621,7 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
   function fullErr(e) {
     const c = e && e.code;
     if (['none', 'not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(c)) return 'Le richieste a Claude non sono attive qui. Controlla di averle consentite.';
-    if (c === 'rate_limited') return 'Hai raggiunto il limite di richieste a Claude. Riprova tra un po\'.';
+    if (c === 'rate_limited') return 'Troppe richieste in poco tempo. Riprova tra un minuto.';
     if (c === 'session_expired') return 'Sessione scaduta: accedi di nuovo a Claude e riprova.';
     if (c === 'invalid_json' || c === 'empty_completion' || c === 'refused' || c === 'not_found') return 'Nessuna scheda trovata per questo titolo.';
     return 'La richiesta si è interrotta. Controlla la connessione e riprova.';

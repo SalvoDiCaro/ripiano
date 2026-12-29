@@ -451,7 +451,7 @@
   function infoErr(e) {
     const c = e && e.code;
     if (['none', 'not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(c)) return 'Le richieste a Claude non sono attive qui. Controlla di averle consentite.';
-    if (c === 'rate_limited') return 'Hai raggiunto il limite di richieste a Claude. Riprova tra un po\'.';
+    if (c === 'rate_limited') return 'Troppe richieste in poco tempo. Riprova tra un minuto.';
     if (c === 'session_expired') return 'Sessione scaduta: accedi di nuovo a Claude e riprova.';
     if (c === 'invalid_json' || c === 'empty_completion' || c === 'refused' || c === 'not_found') return 'Claude non ha trovato dati affidabili su questo gioco. Puoi inserirli a mano.';
     return 'La richiesta si è interrotta. Controlla la connessione e riprova.';
@@ -517,7 +517,7 @@
         d.web.src ? h('a', { href: d.web.src, target: '_blank', rel: 'noopener noreferrer' }, host(d.web.src)) : null, d.web.src ? '.' : null,
         d.web.web === false ? ' La ricerca web non era disponibile: vengono dalla memoria di Claude.' : null));
     } else if (GI.st === 'load') box.append(h('p', { class: 'note', role: 'status' }, 'Carico i dettagli…'));
-    else box.append(h('p', { class: 'note', 'data-k': 'gd-none' }, 'Il catalogo non ha giocatori e durata di questo gioco. Claude può cercarli sul web quando tocchi il pulsante; il risultato può contenere errori.'));
+    else box.append(h('p', { class: 'note', 'data-k': 'gd-none' }, 'Il catalogo non ha giocatori e durata di questo gioco. Puoi inserirli a mano.'));
     if (busy) box.append(h('div', { class: 'row' }, h('span', { class: 'spin' }), h('span', { class: 'note', role: 'status' }, 'Claude cerca sul web. Può volerci fino a un minuto.')),
       h('button', { class: 'btn ghost small', type: 'button', 'data-k': 'gd-stop', style: 'align-self:flex-start', onclick: () => { if (gq) { if (gq.ac) gq.ac.abort(); gq.busy = false; gq.msg = ''; } if (sheet) sheet.busy = false; renderSheet(); const b = $('sheet-body').querySelector('[data-k="gd-ask"]'); if (b) b.focus(); } }, 'Interrompi'));
     else {

@@ -722,7 +722,7 @@ const NOSAMPLE = ['none', 'not_granted', 'sampling_disabled', 'not_declared', 'c
 function errText(e, refresh) {
   const c = e && e.code;
   if (NOSAMPLE.includes(c)) return 'La ricerca automatica non è disponibile qui.' + (refresh ? '' : ' Puoi aggiungere la serie a mano qui sotto.');
-  if (c === 'rate_limited') return 'Hai raggiunto il limite di richieste a Claude. Riprova tra un po\'.';
+  if (c === 'rate_limited') return 'Troppe richieste in poco tempo. Riprova tra un minuto.';
   if (c === 'session_expired') return 'Sessione scaduta: accedi di nuovo a Claude e riprova.';
   if (c === 'mismatch') return 'La ricerca ha restituito un\'altra serie: i dati non sono stati toccati. Riprova o usa Modifica a mano.';
   if (c === 'invalid_json' || c === 'empty_completion' || c === 'refused') return 'Non sono riuscito a leggere i dati di questa serie. Riprova' + (refresh ? ' o usa Modifica a mano.' : ' o aggiungila a mano.');
@@ -1636,7 +1636,7 @@ async function askTitle(cfg, st) {
     if (st.q.trim() !== q) { st.asking = false; drawCatalog(); return; } // nel frattempo è stato scritto altro
     if (t) { st.q = t; st.limit = 50; const inp = $('gq'); if (inp && SHELF[S.tab] === cfg) inp.value = t; }
     else st.askMsg = 'Claude non ha trovato un titolo presente nel catalogo. Puoi aggiungerlo a mano.';
-  } catch (e) { st.askMsg = e && e.code === 'rate_limited' ? 'Hai raggiunto il limite di richieste a Claude. Riprova tra un po\'.' : 'La ricerca con Claude non è disponibile adesso.'; }
+  } catch (e) { st.askMsg = e && e.code === 'rate_limited' ? 'Troppe richieste in poco tempo. Riprova tra un minuto.' : 'La ricerca con Claude non è disponibile adesso.'; }
   st.asking = false; drawCatalog();
 }
 function sheetItem(body) {

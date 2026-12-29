@@ -447,7 +447,7 @@
     const show = c => c.replace(/(.{4})/g, '$1 ').trim();
     if (SPACE) return [
       h('h2', { class: 'sec' }, 'Scaffale condiviso'),
-      h('p', { class: 'note' }, 'Questo telefono è collegato. Sull\'altro telefono apri Ripiano, tocca in alto lo stato dei dati e inserisci questo codice in "Ho già un codice".'),
+      h('p', { class: 'note' }, 'Questo telefono è collegato. Sull\'altro telefono apri Ripiano, tocca Condividi in alto e inserisci questo codice in "Ho già un codice".'),
       h('p', { class: 'num sa-code' }, show(SPACE)),
       h('button', { class: 'btn', type: 'button', onclick: async e => { try { if (navigator.share) await navigator.share({ text: SPACE }); else { await navigator.clipboard.writeText(SPACE); e.target.textContent = 'Codice copiato'; } } catch (x) {} } }, 'Invia il codice'),
       h('p', { class: 'note' }, 'Chi ha il codice vede e modifica gli stessi dati: mandalo solo a chi deve usarli.'),
@@ -470,7 +470,7 @@
   // l'indicatore di sincronizzazione diventa il pulsante della copia dei dati
   const sync = document.getElementById('sync');
   if (sync) {
-    const label = () => { if (SPACE && sbOn) return; if (sync.dataset.s !== 'dati') { sync.dataset.s = 'dati'; sync.textContent = 'Copia dei dati'; sync.setAttribute('aria-label', 'Copia dei dati: salvati solo su questo telefono'); } };
+    const label = () => { if (SPACE && sbOn) return; if (sync.dataset.s !== 'dati') { sync.dataset.s = 'dati'; sync.textContent = sbOn ? 'Condividi' : 'Copia dei dati'; sync.setAttribute('aria-label', sbOn ? 'Condividi i dati con un altro telefono, o salva una copia' : 'Copia dei dati: salvati solo su questo telefono'); } };
     new MutationObserver(label).observe(sync, { childList: true, attributes: true, attributeFilter: ['data-s'] });
     label();
     sync.addEventListener('click', e => { e.stopImmediatePropagation(); e.preventDefault(); if (typeof openSheet === 'function') openSheet({ type: 'dati' }); }, true);

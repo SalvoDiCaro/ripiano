@@ -88,7 +88,7 @@
       se[state]++;
       if (state === 'todo') se.back += sm.todo.length;
       if (fin) se.finList.push({ title: s.title, last: tsYM(s.last) });
-      const r = rateOf(s); if (r) se.dist[Math.floor(r)]++;
+      const r = rateOf(s); if (r) { se.dist[Math.floor(r)]++; se.rsum = (se.rsum || 0) + r; }
       if (s.year) sYears.push(s.year);
       se.act.push({ title: s.title, added: tsYM(s.added), last: sm.seen ? tsYM(s.last) : null });
       const wl = wlogOf(s); // un mese compattato e i suoi giorni contano una volta sola
@@ -106,7 +106,7 @@
     }
     se.catFull = !!(sc && (sc.full || sc.moreErr)); // titoli nelle altre lingue arrivati (o persi per sempre): l'abbinamento non cambierà più
     se.pctAvg = pctN ? Math.round(pctSum / pctN) : 0;
-    se.rated = sumOf(se.dist); se.rateAvg = avgOf(se.dist); se.dec = decades(sYears);
+    se.rated = sumOf(se.dist); se.rateAvg = se.rated ? se.rsum / se.rated : 0; se.dec = decades(sYears);
     if (sc) se.genres = tally(sItems);
 
     // film
@@ -116,7 +116,7 @@
       fi.all++;
       const r = rateOf(f), own = !!f.own, info = fc ? catInfo('films', f.id) : null;
       if (f.wish && !own) fi.wish++;
-      if (r) fi.dist[Math.floor(r)]++;
+      if (r) { fi.dist[Math.floor(r)]++; fi.rsum = (fi.rsum || 0) + r; }
       if (!own && !r) continue;
       const year = f.year || (info && info.year) || 0; if (year) fYears.push(year);
       if (info) { fItems.push({ g: info.g, rate: r }); if (r && info.avg > 0) diffs.push({ name: f.name, rate: r, avg: info.avg, d: r - info.avg }); }
@@ -131,7 +131,7 @@
     }
     fi.views.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
     for (const v of fi.views) fi.wd[parse(v.d).getDay()]++;
-    fi.rated = sumOf(fi.dist); fi.rateAvg = avgOf(fi.dist); fi.dec = decades(fYears);
+    fi.rated = sumOf(fi.dist); fi.rateAvg = fi.rated ? fi.rsum / fi.rated : 0; fi.dec = decades(fYears);
     if (fc) { fi.genres = tally(fItems); fi.gN = fItems.length; }
     if (diffs.length >= 5) { diffs.sort((a, b) => b.d - a.d); fi.imdb = { n: diffs.length, mean: diffs.reduce((a, x) => a + x.d, 0) / diffs.length, up: diffs.slice(0, 3).filter(x => x.d > 0), down: diffs.slice(-3).reverse().filter(x => x.d < 0) }; }
 
@@ -140,7 +140,7 @@
     const gYears = []; let top = 0;
     for (const g of Object.values(S.games)) {
       ga.all++;
-      const r = rateOf(g); if (r) ga.dist[Math.floor(r)]++;
+      const r = rateOf(g); if (r) { ga.dist[Math.floor(r)]++; ga.rsum = (ga.rsum || 0) + r; }
       if (g.own) { ga.own++; if (g.year) gYears.push(g.year); if (gc) { const i = catInfo('games', g.id); if (i && i.rank <= 100) top++; } }
       if (g.wish && !g.own) ga.wish++;
       const ps = Array.isArray(g.plays) ? g.plays.filter(d => isD(d, T)).sort() : [], px = Number.isInteger(g.playsX) && g.playsX > 0 ? g.playsX : 0, n = ps.length + px;
@@ -150,7 +150,7 @@
     }
     ga.counts.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'it'));
     ga.list.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
-    ga.rated = sumOf(ga.dist); ga.rateAvg = avgOf(ga.dist); ga.dec = decades(gYears);
+    ga.rated = sumOf(ga.dist); ga.rateAvg = ga.rated ? ga.rsum / ga.rated : 0; ga.dec = decades(gYears);
     if (gc) ga.top100 = top;
     if (ga.plays) { ga.h = hindex(ga.counts); for (const c of ga.counts) { if (c.n >= 5) ga.five++; if (c.n >= 10) ga.ten++; if (c.n >= 25) ga.q25++; } }
 

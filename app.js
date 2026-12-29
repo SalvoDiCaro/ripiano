@@ -1726,11 +1726,27 @@ function render(keepScroll) {
   const root = $('view'), main = $('main'), top = main.scrollTop, key = S.tab + ':' + seg, same = root.dataset.k === key;
   const flip = keepScroll && !sheet && same ? fxFlipRead(root) : null;
   if (!(keepScroll && same)) vedOrder = null; // ingresso nella vista: "Da vedere" si riordina
+  // àncora: la prima card in vista deve restare dov'è dopo il ridisegno (le altezze delle card fuori schermo sono stimate, la sola posizione non basta)
+  let anc = null;
+  if (keepScroll && same) {
+    const mt = main.getBoundingClientRect().top, cs = root.querySelectorAll('.list > .card');
+    for (let i = 0; i < cs.length; i++) { const r = cs[i].getBoundingClientRect(); if (r.bottom > mt + 4) { if (r.height) anc = { i, off: r.top - mt, n: cs.length }; break; } }
+  }
   const fk = same ? focusKey(root) : null;
   if (VIEWS[seg] === viewCatalogo && same && $('gq')) drawCatalog();
   else { const hts = keepScroll && same ? sizeRead(root) : null; root.dataset.k = key; root.replaceChildren(); VIEWS[seg](root); sizeApply(root, hts); stagger(root, key, !!keepScroll && same); }
   focusBack(root, fk);
   main.scrollTop = keepScroll ? top : 0;
+  if (anc) {
+    const fix = () => { const cs = root.querySelectorAll('.list > .card'), c = cs[Math.min(anc.i, cs.length - 1)]; if (!c || root.dataset.k !== key) return; const d = c.getBoundingClientRect().top - main.getBoundingClientRect().top - anc.off; if (Math.abs(d) > 1) main.scrollTop += d; };
+    // le card vicine prendono l'altezza vera solo dopo il disegno: si ricontrolla per qualche istante, finché chi usa l'app non scorre da sé
+    let live = true; const stop = () => { live = false; };
+    for (const ev of ['wheel', 'touchstart', 'keydown']) main.addEventListener(ev, stop, { once: true, passive: true });
+    const again = () => { if (live) fix(); };
+    fix(); requestAnimationFrame(() => { again(); requestAnimationFrame(again); });
+    for (const t of [120, 300, 600]) setTimeout(again, t);
+    setTimeout(stop, 700);
+  }
   fxFlipPlay(root, flip);
   // con la scheda aperta la si ridisegna, tranne mentre si scrive o si sceglie in un campo (la casella di spunta non conta)
   if (sheet && keepScroll) { const a = document.activeElement; if (!(a && $('sheet').contains(a) && a.matches('input:not([type=checkbox]), select, textarea'))) renderSheet(); }

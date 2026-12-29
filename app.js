@@ -29,6 +29,10 @@ function fmtDate(s) { const d = parse(s); return d.getDate() + ' ' + MESI[d.getM
 const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const clone = o => JSON.parse(JSON.stringify(o));
 const dec = n => String(n).replace('.', ',');
+// voti da 1 a 10, anche col mezzo punto (7,5)
+const okRate = v => typeof v === 'number' && v >= 1 && v <= 10 && Number.isInteger(v * 2) ? v : null;
+// pulsante del mezzo punto accanto ai dieci voti: aggiunge o toglie mezzo punto al voto dato
+const halfBtn = (rate, set) => h('button', { class: 'num half', type: 'button', 'data-k': 'vhalf', disabled: rate == null || rate >= 10, 'aria-pressed': rate != null && rate % 1 ? 'true' : 'false', 'aria-label': rate != null && rate % 1 ? 'Togli il mezzo punto' : 'Aggiungi mezzo punto', onclick: () => { if (rate == null || rate >= 10) return; set(rate % 1 ? Math.floor(rate) : rate + 0.5); } }, '+½');
 const CHECK = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '3'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); const p = document.createElementNS(s.namespaceURI, 'path'); p.setAttribute('d', 'M5 12.5l4.5 4.5L19 7'); s.append(p); return s; };
 
 // ---------- movimento ----------
@@ -1221,7 +1225,7 @@ function viewVedere(root) {
   root.append(h('div', { class: 'bar' }, h('button', { class: 'btn', style: 'flex:1', onclick: () => openSheet({ type: 'add' }) }, '+ Aggiungi una serie')));
   if (!Object.keys(S.shows).length) { root.append(waiting('shows') ? skel(4) : emptyShows()); return; }
   if (!rows.length) root.append(h('div', { class: 'empty' }, h('h3', {}, 'Sei in pari con tutto.'), h('p', {}, 'Nessun episodio uscito ti aspetta. Guarda In uscita per sapere quando arriva il prossimo.')));
-  if (started.length) root.append(h('h2', { class: 'sec' }, 'Stai guardando', h('span', { class: 'num' }, (n => n === 1 ? 'ne resta 1' : 'ne restano ' + n)(started.reduce((a, r) => a + r.sm.todo.length, 0)))), h('div', { class: 'list' }, started.map(card)));
+  if (started.length) root.append(h('h2', { class: 'sec' }, 'Stai guardando', h('span', { class: 'num' }, (n => (started.length === 1 ? '1 serie' : started.length + ' serie') + ' · ' + (n === 1 ? '1 episodio' : n + ' episodi') + ' da vedere')(started.reduce((a, r) => a + r.sm.todo.length, 0)))), h('div', { class: 'list' }, started.map(card)));
   if (fresh.length) root.append(h('h2', { class: 'sec' }, 'Da iniziare'), h('div', { class: 'list' }, fresh.map(card)));
 }
 function emptyShows() {
@@ -1533,7 +1537,7 @@ function itemRow(cfg, id, name, year, meta, side) {
   return h('div', { class: 'card' + (cov ? ' sc-card' : ''), 'data-flip': id },
     cov ? cov(name, year, info ? info.g || 0 : 0, false, cfg.kind + ':' + id) : side ? h('div', { class: 'rank num' }, side[0], h('small', {}, side[1])) : null,
     h('button', { class: 'main', onclick: () => openSheet({ type: 'item', tab: S.tab, id, name, year }), 'aria-label': 'Apri ' + name }, h('span', { class: 't' }, name), h('span', { class: 'm num' }, meta.filter(Boolean).join(' · '), mine.wish ? ' · ' + cfg.wishMeta : '')),
-    mine.rate != null ? fx(h('span', { class: 'vote num', 'aria-label': 'Il tuo voto: ' + mine.rate }, mine.rate), 'rate:' + fk, 'fx-stamp', '') : null,
+    mine.rate != null ? fx(h('span', { class: 'vote num', 'aria-label': 'Il tuo voto: ' + dec(mine.rate) }, dec(mine.rate)), 'rate:' + fk, 'fx-stamp', '') : null,
     fx(h('button', { class: 'own' + (cfg.ownCmp ? ' cmp' : ''), 'aria-pressed': mine.own ? 'true' : 'false', 'aria-label': cfg.ownAria[mine.own ? 1 : 0] + name, onclick: () => setItem(cfg.kind, id, { name, year }, { own: !mine.own }) }, mine.own ? cfg.owned : cfg.own), 'own:' + fk, 'fx-on', 'fx-off'));
 }
 // callback unica per loadCat: una funzione nuova a ogni disegno si accumulerebbe e a catalogo arrivato ridisegnerebbe a raffica
@@ -1642,9 +1646,9 @@ function sheetItem(body) {
     fx(h('button', { class: 'chip', 'data-k': 'wish', 'aria-pressed': mine.wish ? 'true' : 'false', onclick: () => setItem(kind, id, { name, year }, { wish: !mine.wish }) }, mine.wish ? '✓ ' + cfg.wishOn : cfg.wishChip), 'wish:' + kind + ':' + id, 'fx-on', 'fx-off')));
   // voto: un'onda sale da 1 fino al numero scelto, che timbra; la scritta accanto cambia a rullo
   const rk = 'rate:' + kind + ':' + id, wave = n => (n - 1) * 22;
-  body.append(h('h2', { class: 'sec' }, 'Il tuo voto', fx(h('span', {}, mine.rate != null ? mine.rate + ' su 10' : 'non votato'), rk, 'fx-roll', 'fx-roll', mine.rate ? wave(mine.rate) : 0)),
-    h('div', { class: 'votes' }, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => fx(h('button', { class: 'num', 'data-k': 'v' + n, 'aria-pressed': mine.rate === n ? 'true' : 'false', 'aria-label': 'Voto ' + n, onclick: e => { if (!voteTap(e)) return; setItem(kind, id, { name, year }, Object.assign({ rate: mine.rate === n ? null : n }, kind === 'films' && mine.rate !== n ? { own: true } : {})); } }, n), mine.rate != null && n <= mine.rate ? rk : '', n === mine.rate ? 'fx-on' : 'fx-wave', '', wave(n)))),
-    h('p', { class: 'note' }, 'Tocca di nuovo il voto per toglierlo.'));
+  body.append(h('h2', { class: 'sec' }, 'Il tuo voto', fx(h('span', {}, mine.rate != null ? dec(mine.rate) + ' su 10' : 'non votato'), rk, 'fx-roll', 'fx-roll', mine.rate ? wave(mine.rate) : 0)),
+    h('div', { class: 'votes' }, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => fx(h('button', { class: 'num', 'data-k': 'v' + n, 'aria-pressed': mine.rate != null && Math.floor(mine.rate) === n ? 'true' : 'false', 'aria-label': 'Voto ' + n, onclick: e => { if (!voteTap(e)) return; setItem(kind, id, { name, year }, Object.assign({ rate: mine.rate === n ? null : n }, kind === 'films' && mine.rate !== n ? { own: true } : {})); } }, n), mine.rate != null && n <= mine.rate ? rk : '', n === Math.floor(mine.rate || 0) ? 'fx-on' : 'fx-wave', '', wave(n))).concat(halfBtn(mine.rate == null ? null : mine.rate, v => setItem(kind, id, { name, year }, { rate: v })))),
+    h('p', { class: 'note' }, 'Tocca +½ per il mezzo punto (7,5). Tocca di nuovo il voto per toglierlo.'));
   body.append(h('div', { class: 'mine', 'data-slot': 'mine' })); // [extra] data di visione, partite, nota: li riempie extra.js da HOOKS.item
   for (const f of HOOKS.item) f(body, { cfg, kind, id, info, mine, name, year });
   if (info) { const [href, label] = cfg.link(info); body.append(h('a', { href, target: '_blank', rel: 'noopener' }, label)); } // il collegamento esterno chiude la scheda

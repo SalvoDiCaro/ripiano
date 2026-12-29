@@ -205,11 +205,13 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
   SHEETS.vote = body => {
     const c = S.shows[sheet.id]; if (!c) { closeSheet(); return; }
     $('sheet-title').textContent = 'Che voto le dai?';
-    const set = n => { c.rate = n; c.mt = Date.now(); save('shows', c.id); closeSheet(); render(true); toast(c.title + ': voto ' + n); };
-    body.append(h('p', { class: 'note' }, c.title + ' è tra le tue serie. Se vuoi, dalle un voto.'),
-      h('div', { class: 'votes' }, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => h('button', { class: 'num', type: 'button', 'data-k': 'qv' + n, 'aria-label': 'Voto ' + n, onclick: () => set(n) }, n))),
-      h('button', { class: 'btn ghost', type: 'button', 'data-k': 'qskip', onclick: () => closeSheet() }, 'Salta, la voto dopo'));
+    const cur = okRate(c.rate), set = n => { c.rate = n; c.mt = Date.now(); save('shows', c.id); render(true); renderSheet(); };
+    body.append(...[h('p', { class: 'note' }, c.title + ' è tra le tue serie. Se vuoi, dalle un voto.'),
+      h('div', { class: 'votes' }, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => h('button', { class: 'num', type: 'button', 'data-k': 'qv' + n, 'aria-pressed': cur != null && Math.floor(cur) === n ? 'true' : 'false', 'aria-label': 'Voto ' + n, onclick: () => set(n) }, n)).concat(halfBtn(cur, set))),
+      cur != null ? h('p', { class: 'note num', role: 'status' }, 'Il tuo voto: ' + dec(cur) + ' su 10. Tocca +\u00bd per il mezzo punto.') : null,
+      h('button', { class: cur != null ? 'btn' : 'btn ghost', type: 'button', 'data-k': 'qskip', onclick: () => { const t = cur != null ? c.title + ': voto ' + dec(cur) : ''; closeSheet(); if (t) toast(t); } }, cur != null ? 'Fatto' : 'Salta, la voto dopo')].filter(Boolean));
   };
+
   // elenco delle salvate per le altre viste (extra.js, Tutte): le più recenti per prime
   const savedList = () => Object.keys(SW).map(id => { const v = SW[id] || {}; return { id, name: String(v.name || id).slice(0, 160), year: Number.isInteger(v.year) ? v.year : null, t: v.t || 0 }; }).sort((a, b) => b.t - a.t);
 
@@ -435,7 +437,7 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
           h('span', { class: 'm num' }, l1.filter(Boolean).join(' · ')),
           h('span', { class: 'm' }, bits(r.g, GENRES).slice(0, 3).join(', ')),
           pv.length ? h('span', { class: 'm sc-pv' }, pv.slice(0, 3).join(', ')) : null,
-          mine.rate != null || mine.wish || followed ? h('span', { class: 'm sc-mine' }, [mine.rate != null ? 'Il tuo voto: ' + mine.rate : null, mine.wish ? 'da vedere' : null, followed ? 'tra le tue serie' : null].filter(Boolean).join(' · ')) : null),
+          mine.rate != null || mine.wish || followed ? h('span', { class: 'm sc-mine' }, [mine.rate != null ? 'Il tuo voto: ' + dec(mine.rate) : null, mine.wish ? 'da vedere' : null, followed ? 'tra le tue serie' : null].filter(Boolean).join(' · ')) : null),
         h('div', { class: 'sc-side' },
           h('div', { class: 'rank num', role: 'img', 'aria-label': r.avg ? 'Voto IMDb ' + dec(r.avg) + ' su ' + num(r.users) + ' voti' : 'Nessun voto IMDb' }, r.avg ? dec(r.avg) : '\u2013', h('small', {}, r.users ? kvotes(r.users) : 'IMDb')),
           isF ? fx(h('button', { class: 'own', 'data-k': 'own-' + r.id, 'aria-pressed': mine.own ? 'true' : 'false', 'aria-label': SHELF.film.ownAria[mine.own ? 1 : 0] + r.name, onclick: () => setItem('films', r.id, { name: r.name, year: r.year }, { own: !mine.own }) }, mine.own ? SHELF.film.owned : SHELF.film.own), 'own:films:' + r.id, 'fx-on', 'fx-off')

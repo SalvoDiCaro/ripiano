@@ -14,7 +14,7 @@
   // date, voti e registro si leggono con le stesse funzioni di extra.js, così diario e statistiche contano le stesse cose; le copie qui sotto servono solo se extra.js manca
   const EX = () => window.Extra || null;
   const isD = (s, T) => EX() ? EX().isDate(s) : typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && s > '1900' && iso(parse(s)) === s && s <= T;
-  const rateOf = x => EX() ? EX().rate(x) : Number.isInteger(x.rate) && x.rate >= 1 && x.rate <= 10 ? x.rate : null;
+  const rateOf = x => EX() ? EX().rate(x) : okRate(x.rate);
   const wlogOf = s => EX() ? EX().wlog(s) : s.wlog && typeof s.wlog === 'object' && !Array.isArray(s.wlog) ? s.wlog : {};
   const pl = (n, one, many) => num(n) + ' ' + (n === 1 ? one : many);
   const d1 = x => dec(x.toFixed(1));
@@ -88,7 +88,7 @@
       se[state]++;
       if (state === 'todo') se.back += sm.todo.length;
       if (fin) se.finList.push({ title: s.title, last: tsYM(s.last) });
-      const r = rateOf(s); if (r) se.dist[r]++;
+      const r = rateOf(s); if (r) se.dist[Math.floor(r)]++;
       if (s.year) sYears.push(s.year);
       se.act.push({ title: s.title, added: tsYM(s.added), last: sm.seen ? tsYM(s.last) : null });
       const wl = wlogOf(s); // un mese compattato e i suoi giorni contano una volta sola
@@ -116,7 +116,7 @@
       fi.all++;
       const r = rateOf(f), own = !!f.own, info = fc ? catInfo('films', f.id) : null;
       if (f.wish && !own) fi.wish++;
-      if (r) fi.dist[r]++;
+      if (r) fi.dist[Math.floor(r)]++;
       if (!own && !r) continue;
       const year = f.year || (info && info.year) || 0; if (year) fYears.push(year);
       if (info) { fItems.push({ g: info.g, rate: r }); if (r && info.avg > 0) diffs.push({ name: f.name, rate: r, avg: info.avg, d: r - info.avg }); }
@@ -140,7 +140,7 @@
     const gYears = []; let top = 0;
     for (const g of Object.values(S.games)) {
       ga.all++;
-      const r = rateOf(g); if (r) ga.dist[r]++;
+      const r = rateOf(g); if (r) ga.dist[Math.floor(r)]++;
       if (g.own) { ga.own++; if (g.year) gYears.push(g.year); if (gc) { const i = catInfo('games', g.id); if (i && i.rank <= 100) top++; } }
       if (g.wish && !g.own) ga.wish++;
       const ps = Array.isArray(g.plays) ? g.plays.filter(d => isD(d, T)).sort() : [], px = Number.isInteger(g.playsX) && g.playsX > 0 ? g.playsX : 0, n = ps.length + px;

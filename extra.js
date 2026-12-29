@@ -42,7 +42,7 @@
   const playersOf = g => { const d = det(g && g.id, g || {}); return d.pmin || d.pmax ? { min: d.pmin || 1, max: d.pmax || 99, open: !d.pmax } : null; };
   const finished = (s, sm) => !!sm.total && sm.seen === sm.total && s.status === 'ended';
   const holdOf = (s, sm) => (s.hold === 'pausa' || s.hold === 'stop') && !finished(s, sm || summary(s)) ? s.hold : '';
-  const rateOf = s => int(s && s.rate, 1, 10);
+  const rateOf = s => okRate(s && s.rate);
   // Un mese già compattato (AAAA-MM) può ritrovarsi accanto i suoi giorni arrivati da un altro dispositivo: conta una volta sola, il valore più alto.
   const wlogOf = s => {
     const out = {}, w = obj(s && s.wlog); for (const k in w) if (/^\d{4}-\d{2}(-\d{2})?$/.test(k) && Number.isInteger(w[k]) && w[k] > 0) out[k] = w[k];
@@ -172,10 +172,10 @@
       else if (sm.last) { const s = show.seasons.find(x => x.n === sm.last.s); if (s && sm.last.e === s.eps && !wstr(show, s).includes('0')) ask = 'Hai finito la stagione ' + s.n + '. Che voto dai alla serie finora?'; }
     }
     // Element.append scrive "null" se riceve null: i blocchi facoltativi passano da un elenco filtrato
-    slot.append(...[h('h2', { class: 'sec' }, 'Il tuo voto', rate != null ? fx(h('span', { class: 'x-seal num' }, rate + ' su 10'), rk, 'fx-seal', '', wave(rate) + 60) : fx(h('span', {}, 'non votata'), rk, 'fx-roll', 'fx-roll')),
+    slot.append(...[h('h2', { class: 'sec' }, 'Il tuo voto', rate != null ? fx(h('span', { class: 'x-seal num' }, dec(rate) + ' su 10'), rk, 'fx-seal', '', wave(rate) + 60) : fx(h('span', {}, 'non votata'), rk, 'fx-roll', 'fx-roll')),
       ask ? h('p', { class: 'x-ask', 'data-k': 'rate-ask' }, ask) : null,
-      h('div', { class: 'votes' }, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => fx(h('button', { class: 'num', 'data-k': 'v' + n, 'aria-pressed': rate === n ? 'true' : 'false', 'aria-label': 'Voto ' + n, onclick: e => { if (!voteTap(e)) return; setRate(id, rate === n ? null : n); } }, n), rate != null && n <= rate ? rk : '', n === rate ? 'fx-on' : 'fx-wave', '', wave(n)))),
-      h('p', { class: 'note' }, 'Tocca di nuovo il voto per toglierlo.'),
+      h('div', { class: 'votes' }, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => fx(h('button', { class: 'num', 'data-k': 'v' + n, 'aria-pressed': rate != null && Math.floor(rate) === n ? 'true' : 'false', 'aria-label': 'Voto ' + n, onclick: e => { if (!voteTap(e)) return; setRate(id, rate === n ? null : n); } }, n), rate != null && n <= rate ? rk : '', n === Math.floor(rate || 0) ? 'fx-on' : 'fx-wave', '', wave(n))).concat(halfBtn(rate, v => setRate(id, v)))),
+      h('p', { class: 'note' }, 'Tocca +½ per il mezzo punto (7,5). Tocca di nuovo il voto per toglierlo.'),
       noteField('shows:' + id, noteOf(show), 'Solo per te. Per esempio: consigliata da un amico, mollata alla 3x04.', v => {
         const c = S.shows[id]; if (!c || v === noteOf(c)) return;
         if (v) c.note = v; else delete c.note;
@@ -207,7 +207,7 @@
       return held(hold, showCard(s, sm, {
         meta: [sm.next ? h('span', { class: 'm' }, 'Prossimo ', h('strong', {}, code(sm.next)), s.network ? ' · ' + s.network : '') : s.network ? h('span', { class: 'm' }, s.network) : null,
           note ? h('span', { class: 'm x-line' }, 'Nota: ' + note) : null],
-        action: h('span', { class: 'x-side' }, rate != null ? fx(h('span', { class: 'vote num', 'aria-label': 'Il tuo voto: ' + rate }, rate), 'rate:shows:' + s.id, 'fx-stamp', '') : null, h('span', { class: 'pill ' + c }, l))
+        action: h('span', { class: 'x-side' }, rate != null ? fx(h('span', { class: 'vote num', 'aria-label': 'Il tuo voto: ' + dec(rate) }, dec(rate)), 'rate:shows:' + s.id, 'fx-stamp', '') : null, h('span', { class: 'pill ' + c }, l))
       }));
     })));
     if (st.filter === 'all') savedBlock(root);

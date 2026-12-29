@@ -281,10 +281,11 @@
     function start() {
       if (started) return; started = true;
       setTimeout(() => pull(true), 0);
-      const tick = () => { clearTimeout(timer); timer = setTimeout(async () => { if (!document.hidden) await pull(failed); tick(); }, 15000); };
+      const tick = () => { clearTimeout(timer); timer = setTimeout(async () => { if (!document.hidden) await pull(failed); tick(); }, 5000); };
       tick();
       document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(failed); });
       addEventListener('online', () => pull(failed));
+      addEventListener('focus', () => pull(failed)); addEventListener('pageshow', () => pull(failed));
     }
     return { collection(path) {
       const kind = path.split('/').pop(), c = cols[kind] = { map: {}, revs: {}, cb: null, err: null };

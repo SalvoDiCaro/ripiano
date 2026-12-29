@@ -1221,7 +1221,7 @@ function viewVedere(root) {
   root.append(h('div', { class: 'bar' }, h('button', { class: 'btn', style: 'flex:1', onclick: () => openSheet({ type: 'add' }) }, '+ Aggiungi una serie')));
   if (!Object.keys(S.shows).length) { root.append(waiting('shows') ? skel(4) : emptyShows()); return; }
   if (!rows.length) root.append(h('div', { class: 'empty' }, h('h3', {}, 'Sei in pari con tutto.'), h('p', {}, 'Nessun episodio uscito ti aspetta. Guarda In uscita per sapere quando arriva il prossimo.')));
-  if (started.length) root.append(h('h2', { class: 'sec' }, 'Stai guardando', h('span', { class: 'num' }, started.reduce((a, r) => a + r.sm.todo.length, 0) + ' episodi')), h('div', { class: 'list' }, started.map(card)));
+  if (started.length) root.append(h('h2', { class: 'sec' }, 'Stai guardando', h('span', { class: 'num' }, (n => n === 1 ? 'ne resta 1' : 'ne restano ' + n)(started.reduce((a, r) => a + r.sm.todo.length, 0)))), h('div', { class: 'list' }, started.map(card)));
   if (fresh.length) root.append(h('h2', { class: 'sec' }, 'Da iniziare'), h('div', { class: 'list' }, fresh.map(card)));
 }
 function emptyShows() {

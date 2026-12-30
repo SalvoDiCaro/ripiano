@@ -568,6 +568,8 @@
     sync.addEventListener('click', e => { e.stopImmediatePropagation(); e.preventDefault(); if (SPACE && typeof retryNow === 'function') retryNow(); openSheet({ type: 'dati' }); }, true);
     sync.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.stopImmediatePropagation(); e.preventDefault(); openSheet({ type: 'dati' }); } }, true);
   }
+  // chiede al telefono di non cancellare i dati quando manca spazio o l'app resta chiusa a lungo
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   // tocco sul logo: scarica l'ultima versione dell'app e ricarica (i dati restano dove sono)
   const logo = document.querySelector('.brand h1');

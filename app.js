@@ -1266,12 +1266,12 @@ function viewUscita(root) {
     lo = hi; if (!g.length) continue;
     root.append(h('h2', { class: 'sec' }, label), h('div', { class: 'list' }, g.map(x => {
       const d = parse(x.e.date), n = days(t, x.e.date);
-      return h('div', { class: 'card' }, h('div', { class: 'day num' }, d.getDate(), h('small', {}, MESI[d.getMonth()])),
+      return h('div', { class: 'card' }, h('div', { class: 'day num' }, d.getDate(), h('small', {}, MESI[d.getMonth()])), window.Standalone ? showCover(x.s) : null,
         h('button', { class: 'main', onclick: () => openSheet({ type: 'show', id: x.s.id }) }, h('span', { class: 't' }, x.s.title),
           h('span', { class: 'm' }, h('strong', {}, code(x.e)), ' · ' + GIORNI[d.getDay()] + ' · ' + (n === 1 ? 'domani' : 'tra ' + n + ' giorni'), x.e.approx ? ' · data stimata' : '', hi === 1e9 && x.more ? ' · poi altri ' + x.more : '')));
     })));
   }
-  if (tba.length) root.append(h('h2', { class: 'sec' }, 'Data da annunciare'), h('div', { class: 'list' }, tba.map(s => h('div', { class: 'card' }, h('div', { class: 'day' }, '?', h('small', {}, 'in arrivo')), h('button', { class: 'main', onclick: () => openSheet({ type: 'show', id: s.id }) }, h('span', { class: 't' }, s.title), h('span', { class: 'm' }, s.next || 'Nuovi episodi annunciati, senza data'))))));
+  if (tba.length) root.append(h('h2', { class: 'sec' }, 'Data da annunciare'), h('div', { class: 'list' }, tba.map(s => h('div', { class: 'card' }, h('div', { class: 'day' }, '?', h('small', {}, 'in arrivo')), window.Standalone ? showCover(s) : null, h('button', { class: 'main', onclick: () => openSheet({ type: 'show', id: s.id }) }, h('span', { class: 't' }, s.title), h('span', { class: 'm' }, s.next || 'Nuovi episodi annunciati, senza data'))))));
   root.append(h('p', { class: 'note' }, 'Le date sono quelle della prima messa in onda originale.'));
 }
 function showState(s, sm) {

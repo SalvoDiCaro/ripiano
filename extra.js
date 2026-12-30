@@ -176,7 +176,7 @@
       ask ? h('p', { class: 'x-ask', 'data-k': 'rate-ask' }, ask) : null,
       h('div', { class: 'votes' }, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => fx(h('button', { class: 'num', 'data-k': 'v' + n, 'aria-pressed': rate != null && Math.floor(rate) === n ? 'true' : 'false', 'aria-label': 'Voto ' + n, onclick: e => { if (!voteTap(e)) return; setRate(id, rate === n ? null : n); } }, n), rate != null && n <= rate ? rk : '', n === Math.floor(rate || 0) ? 'fx-on' : 'fx-wave', '', wave(n))).concat(halfBtn(rate, v => setRate(id, v)))),
       h('p', { class: 'note' }, 'Tocca +½ per il mezzo punto (7,5). Tocca di nuovo il voto per toglierlo.'),
-      noteField('shows:' + id, noteOf(show), 'Solo per te. Per esempio: consigliata da un amico, mollata alla 3x04.', v => {
+      noteField('shows:' + id, noteOf(show), 'Per esempio: consigliata da un amico, mollata alla 3x04.', v => {
         const c = S.shows[id]; if (!c || v === noteOf(c)) return;
         if (v) c.note = v; else delete c.note;
         c.mt = Date.now(); save('shows', id); render(true);
@@ -285,7 +285,7 @@
           toast(short(x.name) + ': tolta la visione del ' + fmtDate(last), restore('films', x.id, prev));
         } }, 'Togli l\'ultima visione')));
     }
-    slot.append(itemNote('films', x.id, fbase(x), 'Solo per te. Per esempio: visto al cinema, da rivedere in lingua originale.'));
+    slot.append(itemNote('films', x.id, fbase(x), 'Per esempio: visto al cinema, da rivedere in lingua originale.'));
   }
 
   // ---------- film: Diario ----------
@@ -557,7 +557,7 @@
         } }, 'Togli')), pm && pm.d === d && plays.lastIndexOf(d) === i ? pk : '', 'fx-new'))));
       if (more > 0) slot.append(h('p', { class: 'note num' }, 'e ' + (more === 1 ? 'un\'altra' : 'altre ' + more)));
     }
-    slot.append(itemNote('games', x.id, gbase(x), 'Solo per te. Regole della casa, espansioni, a chi piace.'));
+    slot.append(itemNote('games', x.id, gbase(x), 'Regole della casa, espansioni, a chi piace.'));
   }
   HOOKS.item.push((body, x) => { const slot = slotOf(body); if (!slot) return; if (x.kind === 'films') drawFilm(slot, x); else if (x.kind === 'games') drawGame(slot, x); });
 

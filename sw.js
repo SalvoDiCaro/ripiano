@@ -1,5 +1,5 @@
 // Ripiano: l'app si apre anche senza rete. I cataloghi restano nella cache dell'app (IndexedDB), qui solo pagina, script e stili.
-const V = 'ripiano-57de17933a', SHELL = ["./", "app.js?v=57de17933a", "scopri.js?v=57de17933a", "extra.js?v=57de17933a", "numeri.js?v=57de17933a", "importa.js?v=57de17933a", "standalone.js?v=57de17933a", "scopri.css?v=57de17933a", "motion.css?v=57de17933a", "extra.css?v=57de17933a", "standalone.css?v=57de17933a", "manifest.webmanifest", "icon-192.png"];
+const V = 'ripiano-3aa9eb9b5e', SHELL = ["./", "app.js?v=3aa9eb9b5e", "scopri.js?v=3aa9eb9b5e", "extra.js?v=3aa9eb9b5e", "numeri.js?v=3aa9eb9b5e", "importa.js?v=3aa9eb9b5e", "standalone.js?v=3aa9eb9b5e", "scopri.css?v=3aa9eb9b5e", "motion.css?v=3aa9eb9b5e", "extra.css?v=3aa9eb9b5e", "standalone.css?v=3aa9eb9b5e", "manifest.webmanifest", "icon-192.png"];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 // solo le cache di Ripiano: sullo stesso indirizzo possono esserci altre app
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('ripiano-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

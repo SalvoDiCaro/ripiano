@@ -19,5 +19,7 @@ body{padding-top:env(safe-area-inset-top)}
 #main,#sheet-body,.sheet-body{overflow-x:clip}
 .sc-cov{position:relative;overflow:hidden}
 .sc-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;z-index:3;background:var(--sunk)}
+/* scatole dei giochi: quasi sempre quadrate, si vedono intere */
+.sc-cov[data-art^="games:"] .sc-art{object-fit:contain}
 #sync[data-s="dati"]{cursor:pointer;min-height:44px;padding:0 12px;border:1.5px solid var(--edge,var(--line));border-radius:12px;background:var(--raised,var(--surface));color:var(--ink);font-weight:600;max-width:none}
 #sync[data-s="dati"]::before{display:none}

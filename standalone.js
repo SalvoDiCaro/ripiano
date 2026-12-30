@@ -15,9 +15,9 @@
     try { const r = await fetch(url, Object.assign({}, opt, { signal: c.signal })); return [r, await read(r)]; }
     finally { clearTimeout(t); if (out) out.removeEventListener('abort', stop); }
   }
-  async function getJSON(url, signal) {
+  async function getJSON(url, signal, head) {
     let r, tx;
-    try { [r, tx] = await timed(url, { signal, headers: { Accept: 'application/json' } }, 25000, x => x.text()); }
+    try { [r, tx] = await timed(url, { signal, headers: Object.assign({ Accept: 'application/json' }, head) }, 25000, x => x.text()); }
     catch (e) { if (signal && signal.aborted) throw { code: 'cancelled' }; throw { code: 'net' }; }
     if (r.status === 404) return null;
     if (r.status === 429) throw { code: 'rate_limited' };
@@ -132,10 +132,11 @@
 
   // ---------- immagini vere sopra le copertine ----------
   const ART = ls.get('art2') || {};            // 'tipo:id' -> indirizzo ('' = cercata, non trovata)
+  const TMP = new Set(); // immagini di ripiego trovate mentre BoardGameGeek non rispondeva: valgono solo per questa apertura
   let artDirty = 0;
-  if (ls.get('artv') !== 4) { for (const k in ART) if (k.startsWith('games:')) delete ART[k]; ls.set('artv', 4); ls.set('art2', ART); }
-  function artSave() { clearTimeout(artDirty); artDirty = setTimeout(() => { const k = Object.keys(ART); if (k.length > 4000) for (const x of k.slice(0, k.length - 4000)) delete ART[x]; ls.set('art2', ART); }, 1500); }
-  const okImg = u => typeof u === 'string' && /^https:\/\/(upload\.wikimedia\.org|thumb\.wikimedia\.org|commons\.wikimedia\.org|static\.tvmaze\.com)\//.test(u);
+  if (ls.get('artv') !== 5) { for (const k in ART) if (k.startsWith('games:')) delete ART[k]; ls.set('artv', 5); ls.set('art2', ART); }
+  function artSave() { clearTimeout(artDirty); artDirty = setTimeout(() => { const k = Object.keys(ART); if (k.length > 4000) for (const x of k.slice(0, k.length - 4000)) delete ART[x]; if (!TMP.size) { ls.set('art2', ART); return; } const o = Object.assign({}, ART); for (const x of TMP) delete o[x]; ls.set('art2', o); }, 1500); }
+  const okImg = u => typeof u === 'string' && /^https:\/\/(upload\.wikimedia\.org|thumb\.wikimedia\.org|commons\.wikimedia\.org|static\.tvmaze\.com|cf\.geekdo-images\.com)\//.test(u);
   // immagine scelta da chi usa l'app per un gioco (foto propria o indirizzo incollato): vince su quelle trovate e si condivide con i dati
   const okOwn = u => typeof u === 'string' && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u) ? u.length < 120000 : /^https:\/\/[^\s"'<>]{4,600}$/.test(u));
   function ownPic(key) {
@@ -248,12 +249,33 @@
     }
     return '';
   }
+  // Prima di tutto la scatola da BoardGameGeek, chiesta alla nostra funzione su Supabase (il codice d'accesso resta là): fino a 20 giochi
+  // per richiesta, e ogni gioco una volta sola. Se BGG non risponde o non ha l'immagine si passa alle fonti libere qui sotto.
+  const bq = { map: new Map(), t: 0, off: 0 };
+  function askGame(id, key, name) {
+    if (gq.seen.has(key)) return; gq.seen.add(key);
+    if (Date.now() < bq.off || !/^\d{1,7}$/.test(id)) { free(id, key, name); return; }
+    bq.map.set(id, [key, name]); clearTimeout(bq.t); bq.t = setTimeout(bggRun, 200);
+  }
+  function free(id, key, name, tmp) { if (ART[key]) return; gq.list.push([id, key, name, tmp]); gameRun(); }
+  async function bggRun() {
+    const part = [...bq.map].slice(0, 20); if (!part.length) return;
+    for (const [id] of part) bq.map.delete(id);
+    if (bq.map.size) bq.t = setTimeout(bggRun, 300);
+    let d = null;
+    try { d = await getJSON(SB.url + '/functions/v1/bgg-img?ids=' + part.map(x => x[0]).join(','), undefined, { apikey: SB.key }); } catch (e) {}
+    const img = (d && d.img) || {}, down = !d || !!d.wait; let ok = 0;
+    if (down) bq.off = Date.now() + 120000; // non disponibile: per due minuti solo fonti libere
+    for (const [id, [key, name]] of part) {
+      if (okImg(img[id])) { ART[key] = img[id]; ok++; } else free(id, key, name, down && !(id in img)); // tmp: risultato non definitivo, si richiederà a BGG
+    }
+    if (ok) { artSave(); repaint(); }
+  }
   const gq = { list: [], run: 0, seen: new Set() };
-  function askGame(id, key, name) { if (gq.seen.has(key)) return; gq.seen.add(key); gq.list.push([id, key, name]); gameRun(); }
   async function gameRun() {
     if (gq.run >= 2) return; gq.run++;
     while (gq.list.length) {
-      const [id, key, name] = gq.list.shift(); let url = '', fail = false;
+      const [id, key, name, tmp] = gq.list.shift(); let url = '', fail = false;
       try {
         const m = await gamesArt();
         if (m.img[id]) url = 'https://commons.wikimedia.org/wiki/Special:FilePath/' + m.img[id] + '?width=240';
@@ -263,7 +285,7 @@
         if (!url && name) url = await commonsByName(name);
       } catch (e) { fail = true; }
       if (fail) { gq.seen.delete(key); await new Promise(r => setTimeout(r, 3000)); continue; } // rete assente: si riprova quando torna in vista
-      ART[key] = url; artSave(); if (url) repaint();
+      ART[key] = url; if (tmp) TMP.add(key); artSave(); if (url) repaint();
       await new Promise(r => setTimeout(r, 120));
     }
     gq.run--;
@@ -311,6 +333,11 @@
   new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) scan(n); }).observe(document.body, { childList: true, subtree: true });
   scan(document.body);
 
+  // ---------- "Powered by BGG", richiesto dalle condizioni d'uso: nella sezione Giochi e nella scheda di ogni gioco ----------
+  const bggLogo = id => h('a', { class: 'sa-bgg', href: 'https://boardgamegeek.com/' + (id ? 'boardgame/' + id : ''), target: '_blank', rel: 'noopener', 'aria-label': 'Dati e immagini di BoardGameGeek: apri il sito' },
+    h('img', { src: 'https://cf.geekdo-images.com/HZy35cmzmmyV9BarSuk6ug__small/img/gbE7sulIurZE_Tx8EQJXnZSKI6w=/fit-in/200x150/filters:strip_icc()/pic7779581.png', alt: 'Powered by BGG', width: 136, height: 40, loading: 'lazy' }));
+  function bggFoot() { const v = document.getElementById('view'); if (!v) return; const on = S.tab === 'giochi', el = v.parentNode.querySelector(':scope > .sa-bggfoot'); if (on && !el) v.after(h('div', { class: 'sa-bggfoot' }, bggLogo())); else if (!on && el) el.remove(); }
+
   // ---------- immagine propria nella scheda di un gioco ----------
   function repaintOwn(key) { document.querySelectorAll('.sc-cov[data-art="' + key + '"]').forEach(el => { const o = ownPic(key), old = el.querySelector('.sc-art'); if (o) paint(el, o, true); else if (old && old.dataset.own) { old.remove(); el.classList.remove('has-art'); want(el); } }); }
   function shrink(file) {
@@ -337,6 +364,7 @@
         try { put({ pic: await shrink(f), picUrl: null }); } catch (err) { msg.textContent = 'Non riesco a leggere questa foto. Provane un\'altra.'; }
       } });
       const link = h('input', { class: 'field', type: 'url', inputmode: 'url', autocomplete: 'off', placeholder: 'https://… indirizzo di un\'immagine', 'aria-label': 'Indirizzo di un\'immagine' });
+      if (/^\d{1,7}$/.test(String(x.id))) body.append(bggLogo(x.id));
       body.append(...[h('h2', { class: 'sec' }, 'Immagine'),
         h('p', { class: 'note' }, cur ? 'Stai usando un\'immagine scelta da te.' : 'Manca la scatola, o vuoi cambiarla? Fotografala, oppure incolla l\'indirizzo di un\'immagine trovata online.'),
         h('label', { class: 'btn ghost sa-pick' }, 'Scatta o scegli una foto', file),
@@ -558,5 +586,7 @@
     logo.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); refresh(); } });
   }
   if (SPACE && sbOn && typeof initCloud === 'function') initCloud({ db: makeDb(SPACE), uid: 's' });
+  { const v = document.getElementById('view'); if (v) new MutationObserver(bggFoot).observe(v, { childList: true, attributes: true }); }
   if (typeof render === 'function') render(true);
+  bggFoot();
 })();

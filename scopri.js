@@ -191,7 +191,8 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
     if (!n) { if (sheet) renderSheet(); toast('Non riesco a scaricare gli episodi di ' + r.name + '. Controlla la connessione e riprova.'); return; }
     const unsave = () => { if (SW[r.id]) { delete SW[r.id]; swVer++; LS.set('swish', SW); } };
     if (mode === 'seen') { openSheet({ type: 'seenq', res: n, unsave, al: { mode: 'all' } }); return; } // tutta o fino a dove, poi il voto
-    const s = addShow(clone(n), null); unsave(); render(true); if (sheet) renderSheet();
+    const had = Object.keys(S.shows).length, s = addShow(clone(n), null); unsave(); render(true); if (sheet) renderSheet();
+    if (Object.keys(S.shows).length === had) { toast(s.title + ' è già in lista'); return; }
     toast(s.title + ': aggiunta a quelle da vedere', () => { delete S.shows[s.id]; save('shows', s.id); render(true); });
   }
   SHEETS.seenq = body => {
@@ -488,7 +489,7 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
       if (!isF) mineS = seenMask('series');
       const res = query(kind, f, ui.limit);
       ui.count = res.count; ui.ms = lastMs;
-      count.textContent = num(res.count) + (isF ? ' film' : ' serie');
+      const all = CAT[kind].rows.length; count.textContent = num(res.count) + (res.count < all ? ' su ' + num(all) : '') + (isF ? ' film' : ' serie'); // con un filtro attivo si vede subito che l'elenco è una parte
       // il conteggio sta anche sul pulsante fisso in fondo al pannello: scegliendo i filtri si vede subito quanti titoli restano
       const dn = $('sc-done-' + kind); if (dn) dn.textContent = res.count ? 'Mostra ' + num(res.count) + (isF ? ' film' : ' serie') : 'Nessun risultato';
       list.replaceChildren(...res.rows.map(card));

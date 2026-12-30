@@ -8,14 +8,21 @@
   const TVM = 'https://api.tvmaze.com', SPARQL = 'https://query.wikidata.org/sparql?format=json&query=';
   const KEY = 'ripiano.';
   const ls = { get(k) { try { return JSON.parse(localStorage.getItem(KEY + k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); return true; } catch (e) { return false; } } };
+  // richiesta con scadenza: una rete che si blocca a metà non deve lasciare l'app in attesa per sempre
+  async function timed(url, opt, ms, read) {
+    const c = new AbortController(), out = opt.signal, stop = () => c.abort(), t = setTimeout(stop, ms);
+    if (out) { if (out.aborted) c.abort(); else out.addEventListener('abort', stop); }
+    try { const r = await fetch(url, Object.assign({}, opt, { signal: c.signal })); return [r, await read(r)]; }
+    finally { clearTimeout(t); if (out) out.removeEventListener('abort', stop); }
+  }
   async function getJSON(url, signal) {
-    let r;
-    try { r = await fetch(url, { signal, headers: { Accept: 'application/json' } }); }
-    catch (e) { if (e && e.name === 'AbortError') throw { code: 'cancelled' }; throw { code: 'net' }; }
+    let r, tx;
+    try { [r, tx] = await timed(url, { signal, headers: { Accept: 'application/json' } }, 25000, x => x.text()); }
+    catch (e) { if (signal && signal.aborted) throw { code: 'cancelled' }; throw { code: 'net' }; }
     if (r.status === 404) return null;
     if (r.status === 429) throw { code: 'rate_limited' };
     if (!r.ok) throw { code: 'net' };
-    try { return await r.json(); } catch (e) { throw { code: 'invalid_json' }; }
+    try { return JSON.parse(tx); } catch (e) { throw { code: 'invalid_json' }; }
   }
   const strip = s => { try { return (new DOMParser().parseFromString(String(s || ''), 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim(); } catch (e) { return ''; } };
   const isImdb = x => typeof x === 'string' && /^tt\d{5,10}$/.test(x);
@@ -29,10 +36,17 @@
     if (ctx && Number.isInteger(ctx.tvmaze)) { const s = await getJSON(TVM + '/shows/' + ctx.tvmaze, signal); if (s) return s; }
     const imdb = ctx && (isImdb(ctx.imdb) ? ctx.imdb : isImdb(ctx.id) ? ctx.id : null);
     if (imdb) { const s = await getJSON(TVM + '/lookup/shows?imdb=' + imdb, signal); if (s && s.id) return s; }
-    const names = [cleanTitle(title)];
+    const names = [cleanTitle(title)], ym = String(title || '').match(/\((\d{4})\)\s*$/), year = (ctx && Number(ctx.year)) || (ym ? Number(ym[1]) : 0);
+    const near = x => !year || !isDate(x.premiered) || Math.abs(Number(x.premiered.slice(0, 4)) - year) <= 1;
     const alt = String(title || '').split(' / ')[1]; if (alt) names.push(cleanTitle(alt));
     if (ctx && ctx.orig) names.push(String(ctx.orig));
-    for (const q of names) { if (!q) continue; const s = await getJSON(TVM + '/singlesearch/shows?q=' + encodeURIComponent(q), signal); if (s && s.id) return s; }
+    for (const q of names) { if (!q) continue; const s = await getJSON(TVM + '/singlesearch/shows?q=' + encodeURIComponent(q), signal);
+      if (!s || !s.id) continue;
+      if (near(s)) return s;
+      // omonima di un altro anno: si cerca quella giusta tra i risultati, altrimenti meglio niente che la serie sbagliata
+      const l = await getJSON(TVM + '/search/shows?q=' + encodeURIComponent(q), signal), ok = (Array.isArray(l) ? l : []).map(x => x && x.show).find(x => x && x.id && near(x));
+      if (ok) return ok;
+    }
     return null;
   }
   function tvRaw(s, eps, title) {
@@ -303,9 +317,9 @@
     return new Promise((res, rej) => {
       const img = new Image(), u = URL.createObjectURL(file);
       img.onload = () => { try {
-        const k = Math.min(1, 360 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+        const k = Math.min(1, 300 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
-        let q = 0.78, d = c.toDataURL('image/jpeg', q); while (d.length > 60000 && q > 0.4) { q -= 0.12; d = c.toDataURL('image/jpeg', q); }
+        let q = 0.78, d = c.toDataURL('image/jpeg', q); while (d.length > 32000 && q > 0.4) { q -= 0.12; d = c.toDataURL('image/jpeg', q); }
         res(d);
       } catch (e) { rej(e); } };
       img.onerror = () => { URL.revokeObjectURL(u); rej(new Error('img')); };
@@ -376,15 +390,30 @@
   const SPACE = (() => { const v = ls.get('space'); return typeof v === 'string' && /^[A-Z2-9]{24,40}$/.test(v) ? v : ''; })();
   const sbOn = /^https:/.test(SB.url);
   async function rpc(fn, args) {
-    let r;
-    try { r = await fetch(SB.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: SB.key, Authorization: 'Bearer ' + SB.key, 'Content-Type': 'application/json' }, body: JSON.stringify(args) }); }
+    let r, d = null;
+    try { [r, d] = await timed(SB.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: SB.key, Authorization: 'Bearer ' + SB.key, 'Content-Type': 'application/json' }, body: JSON.stringify(args) }, 20000, async x => { const t = await x.text(); try { return JSON.parse(t); } catch (e) { return null; } }); }
     catch (e) { throw { code: 'unavailable' }; }
-    if (!r.ok) { let m = ''; try { m = (await r.json()).message || ''; } catch (e) {} throw { code: /quota/.test(m) ? 'quota_exceeded' : r.status >= 500 || r.status === 429 ? 'unavailable' : 'error' }; }
-    return r.json();
+    if (!r.ok) throw { code: /quota/.test((d && d.message) || '') ? 'quota_exceeded' : r.status >= 500 || r.status === 429 ? 'unavailable' : 'error' };
+    if (d == null) throw { code: 'unavailable' };
+    return d;
+  }
+  // La stessa serie aggiunta su due telefoni prima di collegarli ha due schede: se ne tiene una (la più vecchia), con gli episodi visti di entrambe.
+  // La scelta dipende solo dagli id, quindi i due telefoni arrivano allo stesso risultato anche se lo fanno insieme.
+  function dedupe() {
+    if (SPACE && sbOn && !cloud.ready.shows) return;
+    const list = Object.values(S.shows).sort((a, b) => a.id < b.id ? -1 : 1), kept = []; let n = 0;
+    for (const s of list) {
+      const k = kept.find(x => sameShow(x, s)); if (!k) { kept.push(s); continue; }
+      const m = mergeDoc('shows', s, k, null); m.id = k.id;
+      for (const f of ['rv', 'rh']) if (k[f] != null) m[f] = k[f]; else delete m[f];
+      for (const f of ['imdb', 'tvmaze', 'img']) if (m[f] == null && (k[f] || s[f])) m[f] = k[f] || s[f];
+      kept[kept.indexOf(k)] = S.shows[k.id] = m; delete S.shows[s.id]; save('shows', k.id); save('shows', s.id); n++;
+    }
+    if (n) { render(true); if (sheet && sheet.id && !S.shows[sheet.id] && sheet.type === 'show') closeSheet(); }
   }
   function makeDb(space) {
     const cols = {}; let rev = 0, started = false, busy = false, more = false, timer = 0, failed = false;
-    const fire = kinds => { for (const k of kinds) { const c = cols[k]; if (!c || !c.cb) continue; c.cb({ metadata: { fromCache: false }, docs: Object.keys(c.map).map(id => ({ id, data: () => c.map[id] })) }); } };
+    const fire = kinds => { for (const k of kinds) { const c = cols[k]; if (!c || !c.cb) continue; c.cb({ metadata: { fromCache: false }, docs: Object.keys(c.map).map(id => ({ id, data: () => c.map[id] })) }); } if ([...kinds].includes('shows')) setTimeout(dedupe, 400); };
     async function pull(first) {
       if (busy) { more = true; return; } busy = true;
       try {
@@ -393,7 +422,7 @@
           const rows = await rpc('ripiano_pull', { p_space: space, p_since: since }); n = rows.length;
           for (const x of rows) {
             since = Math.max(since, Number(x.rev)); const c = cols[x.kind]; if (!c) continue;
-            if (c.revs[x.id] === Number(x.rev)) continue;
+            if ((c.revs[x.id] || 0) >= Number(x.rev)) continue; // già questa versione o una più nuova (scritta mentre la lettura era in viaggio)
             c.revs[x.id] = Number(x.rev); touched.add(x.kind);
             if (x.deleted || !x.data) delete c.map[x.id]; else c.map[x.id] = x.data;
           }
@@ -405,15 +434,17 @@
       if (more) { more = false; pull(failed); }
     }
     // Canale in tempo reale (Supabase Realtime): chi scrive avvisa, l'altro telefono legge subito. Il controllo periodico resta come riserva.
-    const live = { ws: null, ok: false, topic: '', ref: 0, beat: 0, back: 1000, again: 0 };
+    const live = { ws: null, ok: false, topic: '', ref: 0, beat: 0, back: 1000, again: 0, heard: 0 };
     async function liveOpen() {
       if (!('WebSocket' in window) || live.ws || document.hidden) return;
       try {
         if (!live.topic) { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ripiano:' + space)); live.topic = 'realtime:rip-' + [...new Uint8Array(d)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join(''); }
         if (live.ws) return;
         const ws = live.ws = new WebSocket(SB.url.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + SB.key + '&vsn=1.0.0');
-        ws.onopen = () => { ws.send(JSON.stringify({ topic: live.topic, event: 'phx_join', payload: { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, private: false } }, ref: String(++live.ref), join_ref: '1' })); clearInterval(live.beat); live.beat = setInterval(() => { try { ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++live.ref) })); } catch (e) {} }, 25000); };
-        ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.topic !== live.topic) return; if (m.event === 'phx_reply' && m.payload && m.payload.status === 'ok' && !live.ok) { live.ok = true; live.back = 1000; pull(failed); } else if (m.event === 'broadcast') pull(failed); else if (m.event === 'phx_error' || m.event === 'phx_close') { try { ws.close(); } catch (x) {} } };
+        ws.onopen = () => { ws.send(JSON.stringify({ topic: live.topic, event: 'phx_join', payload: { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, private: false } }, ref: String(++live.ref), join_ref: '1' })); clearInterval(live.beat); live.heard = Date.now(); live.beat = setInterval(() => { if (Date.now() - live.heard > 60000) { drop(ws); return; } try { ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++live.ref) })); } catch (e) {} }, 25000); };
+        ws.onmessage = e => { live.heard = Date.now(); let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.topic !== live.topic) return; if (m.event === 'phx_reply' && m.payload && m.payload.status === 'ok' && !live.ok) { live.ok = true; live.back = 1000; pull(failed); } else if (m.event === 'broadcast') pull(failed); else if (m.event === 'phx_error' || m.event === 'phx_close') { try { ws.close(); } catch (x) {} } };
+        const drop = w => { try { w.close(); } catch (x) {} if (live.ws === w) w.onclose(); }; // il telefono può lasciare aperto un canale ormai muto
+        live.drop = () => drop(ws);
         ws.onclose = ws.onerror = () => { if (live.ws !== ws) return; live.ws = null; live.ok = false; clearInterval(live.beat); clearTimeout(live.again); live.again = setTimeout(liveOpen, live.back); live.back = Math.min(live.back * 2, 60000); };
       } catch (e) { live.ws = null; }
     }
@@ -425,13 +456,13 @@
       liveOpen();
       const tick = () => { clearTimeout(timer); timer = setTimeout(async () => { if (!document.hidden) await pull(failed); tick(); }, live.ok ? 20000 : 5000); };
       tick();
-      document.addEventListener('visibilitychange', () => { if (!document.hidden) { pull(failed); liveOpen(); } });
+      document.addEventListener('visibilitychange', () => { if (document.hidden) return; pull(failed); if (live.ws && Date.now() - live.heard > 40000) { live.back = 500; live.drop(); } liveOpen(); });
       addEventListener('online', () => { pull(failed); liveOpen(); });
       addEventListener('focus', () => pull(failed)); addEventListener('pageshow', () => pull(failed));
     }
     return { collection(path) {
       const kind = path.split('/').pop(), c = cols[kind] = { map: {}, revs: {}, cb: null, err: null };
-      const put = async (id, data) => { const r = Number(await rpc('ripiano_push', { p_space: space, p_kind: kind, p_id: id, p_data: data })); c.revs[id] = r; if (data) c.map[id] = data; else delete c.map[id]; tell(); };
+      const put = async (id, data) => { const r = Number(await rpc('ripiano_push', { p_space: space, p_kind: kind, p_id: id, p_data: data })); if (r > (c.revs[id] || 0)) { c.revs[id] = r; if (data) c.map[id] = data; else delete c.map[id]; } tell(); };
       return { onSnapshot(cb, err) { c.cb = cb; c.err = err; start(); }, doc: id => ({ set: data => put(id, data), delete: () => put(id, null) }) };
     } };
   }
@@ -460,7 +491,13 @@
       h('button', { class: 'btn', type: 'button', onclick: () => linkTo(newCode()) }, 'Crea lo scaffale condiviso'),
       h('p', { class: 'note' }, 'Ho già un codice'),
       inp,
-      h('button', { class: 'btn ghost', type: 'button', onclick: () => { const c = inp.value.toUpperCase().replace(/[^A-Z2-9]/g, ''); if (c.length < 24 || c.length > 40) { err.textContent = 'Il codice non è completo: controlla di averlo copiato tutto.'; return; } linkTo(c); } }, 'Collega questo telefono'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => { const c = inp.value.toUpperCase().replace(/[^A-Z2-9]/g, ''); if (c.length < 24 || c.length > 40) { err.textContent = 'Il codice non è completo: controlla di averlo copiato tutto.'; return; }
+        if (inp.dataset.go === c) { linkTo(c); return; }
+        err.textContent = 'Controllo il codice…';
+        rpc('ripiano_pull', { p_space: c, p_since: 0 }).then(rows => {
+          if (rows.length) { linkTo(c); return; }
+          inp.dataset.go = c; err.textContent = 'Con questo codice non c\'è ancora nessun dato. Ricontrollalo lettera per lettera; se è giusto e l\'altro telefono è ancora vuoto, tocca di nuovo Collega.';
+        }, () => { err.textContent = 'Non riesco a controllare il codice: serve la connessione. Riprova.'; }); } }, 'Collega questo telefono'),
       err];
   }
 
@@ -472,21 +509,23 @@
     if (autoOn || document.hidden || navigator.onLine === false || typeof refreshShow !== 'function' || refreshing) return;
     if (SPACE && sbOn && !cloud.ready.shows) return; // prima i dati dello scaffale
     autoOn = true;
-    const seen = ls.get('autoref') || {}, now = Date.now(), news = [];
+    const seen = ls.get('autoref') || {}, now = Date.now(), news = []; let chg = false;
     try {
       for (const id in seen) if (!S.shows[id]) delete seen[id];
       for (const s of Object.values(S.shows).filter(x => x.status !== 'ended' && !x.manual && x.hold !== 'stop' && now - (seen[x.id] || 0) > 432e5)) {
         if (document.hidden || refreshing) break;
         const before = summary(s).total;
-        try { const ch = await refreshShow(s, undefined, true); seen[s.id] = Date.now(); const c = S.shows[s.id]; if (ch && c && summary(c).total > before) news.push(c.title); }
+        try { const ch = await refreshShow(s, undefined, true); seen[s.id] = Date.now(); if (ch) chg = true; const c = S.shows[s.id]; if (ch && c && summary(c).total > before) news.push(c.title); }
         catch (e) { if (e && (e.code === 'net' || e.code === 'rate_limited')) break; seen[s.id] = Date.now(); }
         ls.set('autoref', seen);
         await new Promise(r => setTimeout(r, 700));
       }
     } catch (e) {}
     autoOn = false;
-    if (news.length) { render(true); toast('Nuovi episodi annunciati: ' + news.slice(0, 3).join(', ') + (news.length > 3 ? ' e altre ' + (news.length - 3) : '')); }
+    if (chg) render(true);
+    if (news.length) { toast('Nuovi episodi annunciati: ' + news.slice(0, 3).join(', ') + (news.length > 3 ? ' e altre ' + (news.length - 3) : '')); }
   }
+  setTimeout(() => { if (!SPACE) dedupe(); }, 1500);
   setTimeout(autoRefresh, 6000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(autoRefresh, 3000); });
 
@@ -498,7 +537,7 @@
     const label = () => { if (SPACE && sbOn) return; if (sync.dataset.s !== 'dati') { sync.dataset.s = 'dati'; sync.textContent = sbOn ? 'Condividi' : 'Copia dei dati'; sync.setAttribute('aria-label', sbOn ? 'Condividi i dati con un altro telefono, o salva una copia' : 'Copia dei dati: salvati solo su questo telefono'); } };
     new MutationObserver(label).observe(sync, { childList: true, attributes: true, attributeFilter: ['data-s'] });
     label();
-    sync.addEventListener('click', e => { e.stopImmediatePropagation(); e.preventDefault(); if (typeof openSheet === 'function') openSheet({ type: 'dati' }); }, true);
+    sync.addEventListener('click', e => { e.stopImmediatePropagation(); e.preventDefault(); if (SPACE && typeof retryNow === 'function') retryNow(); openSheet({ type: 'dati' }); }, true);
     sync.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.stopImmediatePropagation(); e.preventDefault(); openSheet({ type: 'dati' }); } }, true);
   }
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -509,6 +548,8 @@
     let busy = false;
     const refresh = async () => {
       if (busy) return; busy = true; logo.classList.add('sa-spin');
+      try { const [r] = await timed('sw.js?t=' + Date.now(), { cache: 'no-store' }, 8000, x => x.text()); if (!r.ok) throw 0; }
+      catch (e) { busy = false; logo.classList.remove('sa-spin'); toast('Sei senza rete: aggiornerò quando torna la connessione.'); return; }
       try { if (window.caches) for (const k of await caches.keys()) if (k.startsWith('ripiano-')) await caches.delete(k); } catch (e) {}
       try { const r = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (r) await Promise.race([r.update(), new Promise(z => setTimeout(z, 4000))]); } catch (e) {}
       location.reload();

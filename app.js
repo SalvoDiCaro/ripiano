@@ -247,7 +247,14 @@ document.body.append(h('div', { class: 'aura', 'aria-hidden': 'true' }, h('i'), 
 // ---------- stato e salvataggio ----------
 const LS = {
   get(k) { try { return JSON.parse(localStorage.getItem('ripiano.' + k)); } catch (e) { return null; } },
-  set(k, v) { try { localStorage.setItem('ripiano.' + k, JSON.stringify(v)); } catch (e) {} }
+  set(k, v) {
+    const put = () => localStorage.setItem('ripiano.' + k, JSON.stringify(v));
+    try { put(); return true; } catch (e) {}
+    // memoria del telefono piena: si buttano le copie che si possono riscaricare (schede, indirizzi delle immagini) e si riprova
+    for (const c of ['full', 'art2', 'gart', 'gart2']) if (c !== k) { try { localStorage.removeItem('ripiano.' + c); put(); return true; } catch (e) {} }
+    if (['shows', 'games', 'films'].includes(k) && !LS.told) { LS.told = true; setTimeout(() => { try { toast('Memoria del telefono piena: le ultime modifiche potrebbero non restare salvate qui. Scarica una copia da Condividi.'); } catch (e) {} }, 0); }
+    return false;
+  }
 };
 // Un documento malformato (versione vecchia, scrittura parziale) non deve bloccare il disegno: si scarta, non si cancella.
 const VALID = {
@@ -1057,7 +1064,7 @@ function setItem(kind, id, base, patch) {
   const off = !prev ? '' : prev.own && patch.own === false ? cfg.offOwn : prev.wish && patch.wish === false && !('own' in patch) ? cfg.offWish : prev.rate != null && patch.rate === null ? ': voto tolto' : '';
   if (off) toast((prev.name || base.name || '').slice(0, 60) + off + (kept ? '. Restano i tuoi appunti' : ''), () => { fxItemDiff(kind, id, S[kind][id], prev); S[kind][id] = prev; save(kind, id); render(true); });
 }
-const num = n => Number(n).toLocaleString('it-IT');
+const num = n => Number(n).toLocaleString('it-IT', { useGrouping: 'always' });
 // generi (bit del campo g) e piattaforme italiane (bit del campo prov, solo serie, dati di febbraio 2026)
 const GENRES = ['Azione', 'Avventura', 'Animazione', 'Biografico', 'Commedia', 'Crime', 'Documentario', 'Drammatico', 'Famiglia', 'Fantasy', 'Noir', 'Game show', 'Storico', 'Horror', 'Musica', 'Musical', 'Giallo', 'News', 'Reality', 'Romantico', 'Fantascienza', 'Corto', 'Sport', 'Talk show', 'Thriller', 'Guerra', 'Western'];
 const PROVIDERS = ['Netflix', 'Prime Video', 'Disney+', 'Apple TV+', 'NOW', 'HBO Max', 'Paramount+', 'Discovery+', 'RaiPlay', 'Mediaset Infinity', 'TIMvision', 'Crunchyroll'];
@@ -1382,7 +1389,17 @@ function applyAlready(show, al) {
   if (al.mode === 'upto' && al.s > 0 && al.e > 0) return markUpTo(show, al.s, al.e, true);
   return 0;
 }
+// la stessa serie: stesso id IMDb o TVmaze; senza id, stesso titolo e stesso anno
+function sameShow(a, b) {
+  if (a.imdb && b.imdb) return a.imdb === b.imdb;
+  if (a.tvmaze && b.tvmaze) return a.tvmaze === b.tvmaze;
+  const k = x => norm(x.orig || x.title);
+  return !!a.year && a.year === b.year && !!k(a) && (k(a) === k(b) || norm(a.title) === norm(b.title));
+}
 function addShow(n, already) {
+  // già in lista: si aggiorna quella, non se ne crea una seconda
+  const ex = Object.values(S.shows).find(x => sameShow(x, n));
+  if (ex) { if (already && already.mode !== 'none' && applyAlready(ex, already)) { ex.last = Date.now(); save('shows', ex.id); } return ex; }
   const id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   const show = Object.assign({ id, added: Date.now(), updated: Date.now(), watched: {} }, n);
   if (applyAlready(show, already)) show.last = Date.now();

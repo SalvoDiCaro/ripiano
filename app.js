@@ -1009,11 +1009,32 @@ function searchCat(kind, q) {
   hits.sort((a, b) => b[0] - a[0] || b[1] - a[1]);
   return hits.map(x => x[2]);
 }
+// Indice dei titoli interi di un blocco di testo: impronta della riga -> posizioni. Stesse righe che troverebbe catScan('\n' + titolo + '\n').
+const EXI = new WeakMap(), EXM = (1 << 18) - 1;
+function exactFind(b, k, fn) {
+  const s = b.s, off = b.off; let x = EXI.get(b);
+  if (!x) {
+    let n = 0; for (let p = s.indexOf('\n'); p >= 0; p = s.indexOf('\n', p + 1)) n++;
+    x = { head: new Int32Array(EXM + 1).fill(-1), next: new Int32Array(n), pos: new Uint32Array(n), row: new Uint32Array(n) };
+    let j = 0, i = 0, q = 0, p = s.indexOf('\n');
+    while (p >= 0) { // q: a capo che apre la riga, p: quello che la chiude
+      if (j) { let y = 0; for (let z = q + 1; z < p; z++) y = Math.imul(y ^ s.charCodeAt(z), 16777619); y = (y ^ y >>> 15) & EXM; while (off[i + 1] <= q) i++; x.pos[j] = q + 1; x.row[j] = i; x.next[j] = x.head[y]; x.head[y] = j; }
+      j++; q = p; p = s.indexOf('\n', p + 1);
+    }
+    EXI.set(b, x);
+  }
+  let y = 0; for (let z = 0; z < k.length; z++) y = Math.imul(y ^ k.charCodeAt(z), 16777619);
+  for (let j = x.head[(y ^ y >>> 15) & EXM]; j >= 0; j = x.next[j]) if (s.startsWith(k, x.pos[j]) && s.charCodeAt(x.pos[j] + k.length) === 10) fn(x.row[j]);
+}
 // righe che hanno esattamente questo titolo (già normalizzato), in qualsiasi lingua, in ordine di catalogo
 function exactRows(kind, k) {
   const c = CAT[kind]; if (!c || !c.rows || !k) return [];
   let out = c.exact.get(k); if (out) return out;
-  out = []; catScan(catBlobs(c), '\n' + k + '\n', i => { if (!out.includes(i)) out.push(i); }, true); out.sort((a, b) => a - b);
+  out = []; const put = i => { if (!out.includes(i)) out.push(i); };
+  // pochi titoli: si scorre il testo; dal settimo in poi (scaffale grande) conviene l'indice, che si costruisce una volta sola
+  if ((c.exn = (c.exn || 0) + 1) > 6) { const asc = ASCII.test(k); for (const b of catBlobs(c)) if (asc ? b.only !== 2 : b.only !== 1) exactFind(b, k, put); }
+  else catScan(catBlobs(c), '\n' + k + '\n', put, true);
+  out.sort((a, b) => a - b);
   if (c.exact.size > 3000) c.exact.clear();
   c.exact.set(k, out); return out;
 }

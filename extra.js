@@ -59,7 +59,8 @@
   const slotOf = body => body.querySelector('[data-slot="mine"]');
   // Annulla per le modifiche fatte da qui a film e giochi: rimette il documento com'era (o lo toglie se non c'era)
   // Il documento rimesso prende l'ora di adesso: alla fusione tra dispositivi un Annulla fatto senza rete non deve perdere contro la copia non annullata.
-  const restore = (kind, id, prev) => () => { if (prev) S[kind][id] = Object.assign(prev, { t: Date.now() }); else delete S[kind][id]; save(kind, id); render(true); };
+  // Torna indietro solo ciò che quell'azione ha cambiato: le modifiche arrivate intanto dall'altro telefono restano (undoItem di app.js).
+  const restore = (kind, id, prev) => { const post = snapItem(kind, id); return () => { undoItem(kind, id, prev, post); render(true); }; };
   const snapItem = (kind, id) => S[kind][id] ? clone(S[kind][id]) : null;
 
   // ---------- agganci sui dati ----------

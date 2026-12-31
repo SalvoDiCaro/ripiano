@@ -298,19 +298,220 @@ function ancBase(key, rv, lv) {
 }
 const markBase = m => m && typeof m === 'object' ? (m.w && typeof m.w === 'object' ? m.w : m.b && typeof m.b === 'object' ? m.b : null) : null;
 for (const k of KINDS) for (const id in S[k]) { if (dirty[k][id]) cloud.ver[k + '/' + id] = verOf(S[k][id]); else rebase(k, id, S[k][id]); }
-// Dati personali di una serie (voto, nota, pausa): ognuno ha il proprio tempo di modifica in show.ft ({ r, n, h }).
-// save() lo aggiorna da solo confrontando con l'ultimo valore visto, così i moduli non devono saperlo.
-const pers = {}, persOf = s => ({ r: String(s.rate == null ? '' : s.rate), n: typeof s.note === 'string' ? s.note : '', h: (s.hold || '') + '|' + (s.holdAt || '') });
-function persAll() { for (const id in pers) if (!S.shows[id]) delete pers[id]; for (const id in S.shows) pers[id] = persOf(S.shows[id]); }
-function persStamp(id) {
-  const s = S.shows[id]; if (!s) { delete pers[id]; return; }
-  const now = persOf(s), was = pers[id]; pers[id] = now;
-  if (!was) return;
-  let ft = null;
-  for (const k in now) if (now[k] !== was[k]) { ft = ft || Object.assign({}, s.ft && typeof s.ft === 'object' ? s.ft : null); ft[k] = Date.now(); }
-  if (ft) s.ft = ft;
+// ---------- tempi per elemento ----------
+// Il database tiene solo l'ultima scrittura di ogni documento, e chi scrive non sa che cosa sovrascrive. Per questo ogni elemento porta il tempo
+// della propria ultima modifica: la fusione (fuse) è un'unione in cui per ciascuno vince il più recente, quindi dà lo stesso risultato in qualunque
+// ordine arrivino le copie e chi si accorge che manca qualcosa di suo lo riscrive. save() ricava i tempi dalle differenze: i moduli non devono saperlo.
+//   serie     wt { stagione: "tempo+quanti.giorno,…" } (+ visto, - tolto, _ mai toccato; il giorno solo se conta nel registro degli episodi)
+//             ft { r voto, n nota, h pausa, t titolo, l ultima attività, m stagioni e dati, altri campi col loro nome }
+//   film, giochi  ft { s visto/desiderio, p immagine, altri campi col loro nome }, ret { data di revisione: tempo, negativo se tolta }
+//   titolo tolto  { x: 1, dt } oppure, se si è solo spento lo stato, { x: 1, ft… }: un segno al posto del documento (TB), che le versioni di prima ignorano
+// Un documento senza questi campi resta valido: tempo zero, e lì vale la fusione di prima (mergeDoc).
+const OBJ = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
+const CLK = (...p) => Math.max(Date.now(), ...p.map(x => Math.abs(Number(x) || 0) + 1)); // sempre dopo ciò che sostituisce, anche con l'orologio indietro
+const canonDoc = d => JSON.stringify(d, (k, v) => k === 'rv' || k === 'rh' ? undefined : v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, q) => { o[q] = v[q]; return o; }, {}) : v);
+const TB = OBJ(LS.get('tomb')); let tbCh = false; // titoli tolti: 'tipo/id' -> segno
+const tombKeep = () => { if (tbCh) { tbCh = false; LS.set('tomb', TB); } };
+const bury = (kind, id, d) => { TB[kind + '/' + id] = d; tbCh = true; }, dig = (kind, id) => { if (TB[kind + '/' + id]) { delete TB[kind + '/' + id]; tbCh = true; } };
+{ const old = Date.now() - 90 * 864e5; for (const k in TB) if (!TB[k] || typeof TB[k] !== 'object' || ((TB[k].dt || TB[k].t || 0) < old && !dirty[k.split('/')[0]][k.slice(k.indexOf('/') + 1)])) { delete TB[k]; tbCh = true; } }
+// un "da inviare" senza titolo e senza segno: al primo avvio dopo la versione senza segni è un titolo tolto; poi è solo un titolo che la memoria piena
+// non ha salvato qui, e non deve cancellare quello dell'altro telefono
+{ const old = !LS.get('tomb'); for (const k of KINDS) { for (const id in S[k]) dig(k, id); for (const id in dirty[k]) if (!S[k][id] && !TB[k + '/' + id]) { if (old) bury(k, id, { x: 1, dt: Date.now() }); else delete dirty[k][id]; } } if (old) tbCh = true; }
+tombKeep();
+const dayNum = d => Math.round(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5), numDay = n => new Date(n * 864e5).toISOString().slice(0, 10);
+// episodi: un segno per episodio { t tempo, v visto, c conta nel registro, d giorno }, null se mai toccato
+function wtRead(d) {
+  const out = {}, w = OBJ(d && d.watched), wt = OBJ(d && d.wt);
+  for (const sn of new Set([...Object.keys(w), ...Object.keys(wt)])) {
+    const s = String(w[sn] || ''), a = [];
+    if (typeof wt[sn] === 'string') for (const m of wt[sn].matchAll(/([a-z0-9]*)([-+_])(\d+)(?:\.([a-z0-9]+))?/g)) { const k = m[2] === '_' ? null : { t: parseInt(m[1], 36) || 0, v: m[2] === '+', c: !!m[4], d: m[4] ? parseInt(m[4], 36) : 0 }; for (let n = Math.min(+m[3], 1000); n > 0; n--) a.push(k); }
+    while (a.length < s.length) a.push(null);
+    // visti e segni non concordano: li ha cambiati una versione di prima, subito dopo il segno. Ogni telefono ricava lo stesso
+    a.forEach((k, i) => { if (k && k.v !== (s[i] === '1')) a[i] = { t: k.t + 1, v: !k.v, c: false, d: 0 }; });
+    out[sn] = a;
+  }
+  return out;
 }
-persAll();
+function wtPut(d, T) {
+  const out = {}; let any = false;
+  for (const sn of Object.keys(T).sort((a, b) => a - b)) {
+    const a = T[sn], runs = []; let n = a.length; while (n && !a[n - 1]) n--;
+    for (let i = 0; i < n; i++) { const k = a[i], q = k ? k.t.toString(36) + (k.v ? '+' : '-') : '_', z = k && k.c ? '.' + k.d.toString(36) : '', l = runs[runs.length - 1]; if (l && l[0] === q && l[2] === z) l[1]++; else runs.push([q, 1, z]); }
+    if (runs.length) { out[sn] = runs.map(x => x.join('')).join(','); any = true; }
+  }
+  if (any) d.wt = out; else delete d.wt;
+}
+// Registro degli episodi (wlog): quelli segnati con il loro giorno si contano dai segni, il resto (wlRest) viene da prima dei segni.
+const wlGood = w => { const o = {}; for (const k in OBJ(w)) if (/^\d{4}-\d{2}(-\d{2})?$/.test(k) && w[k] > 0) o[k] = Math.floor(w[k]); return o; };
+const wlSum = w => { let n = 0; w = wlGood(w); for (const k in w) n += w[k]; return n; };
+const wlEach = (T, f) => { for (const sn in T) for (const k of T[sn]) if (k && k.v && k.c) f(numDay(k.d)); };
+function wlRest(wlog, T) { const w = wlGood(wlog); wlEach(T, d => { const k = w[d.slice(0, 7)] ? d.slice(0, 7) : d; if (w[k]) w[k]--; }); return wlGood(w); }
+function wlJoin(a, b) {
+  const wl = Object.assign({}, a); for (const k in b) wl[k] = Math.max(Number(wl[k]) || 0, Number(b[k]) || 0);
+  // un mese già compattato (AAAA-MM) su una copia e ancora a giorni sull'altra: resta il mese, col valore più alto tra il suo e la somma dei giorni
+  for (const k in wl) if (/^\d{4}-\d{2}$/.test(k)) { let sum = 0; for (const d in wl) if (d.length === 10 && d.startsWith(k + '-')) { sum += Number(wl[d]) || 0; delete wl[d]; } wl[k] = Math.max(Number(wl[k]) || 0, sum); }
+  return wl;
+}
+// riscrive in d segni, registro e fine stagione a partire dai segni degli episodi
+function wtApply(d, T, rest) {
+  wtPut(d, T);
+  const w = Object.assign({}, rest); wlEach(T, x => { const k = w[x.slice(0, 7)] ? x.slice(0, 7) : x; w[k] = (w[k] || 0) + 1; });
+  let ks = Object.keys(w).filter(k => k.length === 10).sort(); const cm = today().slice(0, 7);
+  while (ks.length > 400 && ks[0].slice(0, 7) < cm) { const m = ks[0].slice(0, 7); let n = 0; ks = ks.filter(k => { if (!k.startsWith(m)) return true; n += w[k]; delete w[k]; return false; }); w[m] = (w[m] || 0) + n; }
+  if (Object.keys(w).length) d.wlog = w; else delete d.wlog;
+  const dn = Object.assign({}, OBJ(d.done));
+  for (const s of Array.isArray(d.seasons) ? d.seasons : []) {
+    const a = T[s.n]; if (!a) continue; let best = null, off = false;
+    for (let i = 0; i < s.eps; i++) { const k = a[i]; if (!k) { if (String(OBJ(d.watched)[s.n] || '')[i] !== '1') off = true; continue; } if (!k.v) { off = true; delete dn[s.n]; } else { const g = k.d || dayNum(iso(new Date(k.t))); if (!best || g > best.g || (g === best.g && k.t > best.t)) best = { g, t: k.t, c: k.c }; } }
+    if (!off && best && best.c) dn[s.n] = numDay(best.g);
+  }
+  if (Object.keys(dn).length) d.done = dn; else delete d.done;
+}
+// ultimo stato visto di ogni serie: dalle differenze save() capisce che cosa è cambiato
+const SMETA = ['orig', 'year', 'network', 'source', 'seasons', 'status', 'next', 'est', 'manual', 'img', 'imdb', 'tvmaze'], SGRP = { r: ['rate'], n: ['note'], h: ['hold', 'holdAt'], t: ['title'], l: ['last'], m: SMETA.concat('updated', 'imp') };
+const SKNOW = new Set(['id', 'added', 'watched', 'wt', 'ft', 'dt', 'wlog', 'done', 'mt', 'rv', 'rh'].concat(...Object.values(SGRP)));
+const jv = v => v == null || v === '' ? '' : typeof v === 'object' ? canonDoc(v) : typeof v + v;
+const pers = {}, persOf = s => {
+  const v = { r: jv(s.rate), n: jv(s.note), h: (s.hold || '') + (s.holdAt || ''), t: s.title, l: s.last || '' };
+  for (const k in s) if (!SKNOW.has(k)) v['.' + k] = jv(s[k]);
+  return { o: s, v, m: SMETA.map(k => s[k]), w: Object.assign({}, s.watched), wt: s.wt, wlog: s.wlog, ft: OBJ(s.ft), dt: s.dt, mt: s.mt, last: s.last };
+};
+function persAll() { for (const id in pers) if (!S.shows[id]) delete pers[id]; for (const id in S.shows) if (!pers[id] || pers[id].o !== S.shows[id]) pers[id] = persOf(S.shows[id]); }
+let joinId = ''; // durante la fusione di due schede della stessa serie: quella che resta (dedupe)
+let wtHint = null; // durante un Annulla: i segni di prima, per rimettere un episodio nel giorno in cui era stato visto davvero
+function persStamp(id) {
+  const s = S.shows[id], was = pers[id];
+  if (!s) { if (was) { const d = { x: 1, dt: CLK(lastTouch('shows', { ft: was.ft, watched: was.w, wt: was.wt, mt: was.mt, last: was.last })) }; if (joinId) d.j = joinId; bury('shows', id, d); delete pers[id]; } return; }
+  const now = persOf(s), ft = {}, T = wtRead(s);
+  const tb = !was && TB['shows/' + id];
+  if (tb) { // rimessa con Annulla (una serie aggiunta da capo ha un altro id): tiene i suoi tempi, così ciò che l'altro ha segnato intanto non perde
+    if (tb.dt) s.dt = tb.dt; dig('shows', id);
+  } else if (!was) { // nuova
+    const t = CLK(), on = { t, v: true, c: false, d: 0 };
+    for (const g in now.v) if (now.v[g]) ft[g] = t; ft.m = t;
+    for (const sn in T) T[sn].forEach((k, i) => { if (!k && String(s.watched[sn])[i] === '1') T[sn][i] = on; });
+    s.ft = ft; wtApply(s, T, wlRest(s.wlog, wtRead(s)));
+  } else {
+    Object.assign(ft, was.ft); if (was.dt) s.dt = was.dt;
+    for (const g of new Set([...Object.keys(now.v), ...Object.keys(was.v)])) if ((now.v[g] || '') !== (was.v[g] || '')) ft[g] = CLK(ft[g], s.dt);
+    if (now.m.some((v, i) => v !== was.m[i])) ft.m = CLK(ft.m, s.dt);
+    const P = wtRead({ watched: was.w, wt: was.wt }), own = s.wt !== was.wt, t = CLK(s.dt), cnt = wlSum(s.wlog) > wlSum(was.wlog), dn = dayNum(today());
+    let ch = own;
+    for (const sn of new Set([...Object.keys(P), ...Object.keys(OBJ(s.watched))])) {
+      const p = P[sn] || [], w = String(OBJ(s.watched)[sn] || ''), pw = String(was.w[sn] || ''), a = [];
+      for (let i = 0; i < Math.max(p.length, w.length); i++) {
+        const v = w[i] === '1', k = p[i] || null; a[i] = k; if (v === (pw[i] === '1')) continue;
+        const o = own && T[sn] && T[sn][i], H = v && wtHint ? (wtHint[sn] || [])[i] || { c: false, d: 0 } : null; ch = true;
+        a[i] = o && o.v === v && o.t > (k ? k.t : 0) ? o : { t: k && k.t >= t ? k.t + 1 : t, v, c: v && (H ? H.c : cnt), d: v ? (H ? H.d : cnt ? dn : 0) : 0 };
+      }
+      P[sn] = a;
+    }
+    if (Object.keys(ft).length) s.ft = ft; else delete s.ft;
+    if (ch) wtApply(s, P, wlRest(was.wlog, wtRead({ watched: was.w, wt: was.wt })));
+  }
+  pers[id] = persOf(s);
+}
+// film e giochi: stesso principio, campo per campo
+const IGRP = { own: 's', wish: 's', pic: 'p', picUrl: 'p' }, IKEYS = { s: ['own', 'wish'], p: ['pic', 'picUrl'] };
+const ISKIP = new Set(['id', 'name', 'year', 't', 'rv', 'rh', 'ft', 'ret', 'dt', 'x', 'pl', 're', 'tvl', 'tvp']), IKNOW = new Set(['own', 'wish', 'rate', 'note', 'seen', 'pmin', 'pmax', 'mins', 'playsX', 'info', 'custom', 'pic', 'picUrl']); // tvl e tvp li fonde tavolo.js
+const itk = { games: {}, films: {} };
+function itOf(d) {
+  const v = {}; for (const k in d) if (!ISKIP.has(k)) { const g = IGRP[k]; if (!g) v[k] = jv(d[k]); }
+  v.s = (d.own ? 'v' : '') + (d.wish ? 'd' : ''); if (d.pic || d.picUrl) v.p = jv(d.pic) + jv(d.picUrl);
+  return { o: d, v, ft: OBJ(d.ft), ret: OBJ(d.ret), re: Array.isArray(d.re) ? d.re.slice() : [], dt: d.dt, t: d.t };
+}
+function itAll(kind) { const K = itk[kind]; for (const id in K) if (!S[kind][id]) delete K[id]; for (const id in S[kind]) if (!K[id] || K[id].o !== S[kind][id]) K[id] = itOf(S[kind][id]); }
+let itBack = false; // Annulla rimette un titolo tolto del tutto: tiene i suoi tempi
+let itTouch = null, itSoft = false; // campi scelti adesso da chi usa l'app anche se il valore non cambia; stato spento (setItem) invece di titolo tolto
+function itStamp(kind, id) {
+  const g = S[kind][id], was = itk[kind][id], key = kind + '/' + id;
+  if (!g) {
+    if (!was) return;
+    const t = CLK(lastTouch(kind, was.o), lastTouch(kind, was)), k = kind === 'games' ? PLK.get(String(id)) : null;
+    if (itSoft) {
+      const ft = Object.assign({}, was.ft), ret = {}, d = { x: 1, t, ft }; for (const q in was.v) if (was.v[q]) ft[q] = t; for (const q of itTouch || []) ft[q] = t;
+      for (const q in was.ret) ret[q] = -Math.abs(was.ret[q]); for (const q of was.re) ret[q] = -t;
+      if (Object.keys(ret).length) d.ret = ret; if (was.dt) d.dt = was.dt; if (k && k.size) d.pl = plOut(plAlign(k, {}));
+      bury(kind, id, d);
+    } else bury(kind, id, { x: 1, dt: t });
+    delete itk[kind][id]; return;
+  }
+  const tb = TB[key]; if (!was && tb && !tb.ft && itBack) { g.t = CLK(tb.dt, g.t); dig(kind, id); if (kind === 'games') PLK.set(String(id), plOf(g)); itk[kind][id] = itOf(g); return; }
+  const p = was || { v: {}, ft: OBJ(tb && tb.ft), ret: OBJ(tb && tb.ret), re: [], dt: tb && tb.dt }, n = itOf(g), ft = Object.assign({}, p.ft), ret = Object.assign({}, p.ret);
+  if (tb) { if (kind === 'games' && tb.pl) PLK.set(String(id), plRead(tb.pl)); dig(kind, id); }
+  for (const q of new Set([...Object.keys(n.v), ...Object.keys(p.v)])) if ((n.v[q] || '') !== (p.v[q] || '') || (itTouch && itTouch.has(q))) ft[q] = CLK(ft[q], p.dt);
+  const A = new Set(n.re), B = new Set(p.re); for (const d of A) if (!B.has(d)) ret[d] = CLK(ret[d], p.dt); for (const d of B) if (!A.has(d)) ret[d] = -CLK(ret[d], p.dt);
+  if (Object.keys(ft).length) g.ft = ft; else delete g.ft;
+  if (Object.keys(ret).length) g.ret = ret; else delete g.ret;
+  if (p.dt) g.dt = p.dt; else delete g.dt;
+  itk[kind][id] = itOf(g);
+}
+// ora dell'ultima cosa fatta da qualcuno su un titolo (gli aggiornamenti automatici di stagioni e date non contano)
+function lastTouch(kind, d) {
+  let m = Number(d.t) || 0; const ft = OBJ(d.ft), ret = OBJ(d.ret); for (const g in ft) if (kind !== 'shows' || g !== 'm') m = Math.max(m, Number(ft[g]) || 0); for (const g in ret) m = Math.max(m, Math.abs(ret[g]) || 0);
+  if (kind === 'shows') { m = Math.max(m, d.mt || 0, d.last || 0); const T = wtRead(d); for (const sn in T) for (const k of T[sn]) if (k && k.t > m) m = k.t; }
+  return m;
+}
+// da chiamare quando un documento è cambiato in memoria senza passare da save(): i tempi si ricavano qui
+function stampDoc(kind, id) { if (kind === 'shows') persStamp(id); else { itStamp(kind, id); if (kind === 'games') plStamp(id); } }
+// Fusione per elemento di due copie. L è il risultato di prima (mergeDoc, o la copia remota): vale per ciò che non ha un tempo.
+function fuse(kind, r, l, L) {
+  const o = Object.assign({}, L), fr = OBJ(r.ft), fl = OBJ(l.ft), ft = {}, tj = (a, b) => (r[a] || 0) > (l[a] || 0) ? r : (r[a] || 0) < (l[a] || 0) ? l : null;
+  const take = (W, ks) => { for (const k of ks) { if (k in W) o[k] = W[k]; else delete o[k]; } };
+  const a = kind === 'shows' ? persOf(r) : itOf(r), b = kind === 'shows' ? persOf(l) : itOf(l);
+  for (const g of new Set([...Object.keys(a.v), ...Object.keys(b.v), ...Object.keys(fr), ...Object.keys(fl)])) {
+    const x = Number(fr[g]) || 0, y = Number(fl[g]) || 0, va = a.v[g] || '', vb = b.v[g] || ''; if (x || y) ft[g] = Math.max(x, y);
+    if (g === 'plays' || (g !== 'm' && va === vb) || (!x && !y)) continue;
+    const W = x > y ? r : x < y ? l : g === 'm' ? tj('updated') : tj(kind === 'shows' ? 'mt' : 't') || (va > vb ? r : l); if (!W) continue;
+    const ks = kind === 'shows' ? SGRP[g] || [g.slice(1)] : IKEYS[g] || [g];
+    // un campo di un altro modulo che la sua fusione ha già unito (diverso da tutte e due le copie) resta com'è
+    if (ks.length === 1 && (kind === 'shows' ? g[0] === '.' : !IKNOW.has(ks[0])) && ks[0] in o) { const q = jv(o[ks[0]]); if (q !== va && q !== vb) continue; }
+    take(W, ks);
+  }
+  if (Object.keys(ft).length) o.ft = ft; else delete o.ft;
+  const dt = Math.max(r.dt || 0, l.dt || 0); if (dt) o.dt = dt;
+  if (kind === 'shows') {
+    const A = wtRead(r), B = wtRead(l), T = {}, w = {}; let any = false;
+    for (const sn of new Set([...Object.keys(A), ...Object.keys(B)])) {
+      const p = A[sn] || [], q = B[sn] || [], z = String(OBJ(L.watched)[sn] || ''); T[sn] = []; let s = '';
+      for (let i = 0; i < Math.max(p.length, q.length, z.length); i++) {
+        const x = p[i], y = q[i], k = !x ? y || null : !y ? x : x.t !== y.t ? (x.t > y.t ? x : y) : x.v !== y.v ? (x.v ? x : y) : x.c !== y.c ? (x.c ? x : y) : x.d <= y.d ? x : y;
+        T[sn][i] = k; if (k) any = true; s += (k ? k.v : z[i] === '1') ? '1' : '0';
+      }
+      w[sn] = s;
+    }
+    if (any) { o.watched = w; if (r.done && l.done) { const dn = Object.assign({}, OBJ(L.done)); for (const k in l.done) if (!dn[k]) dn[k] = l.done[k]; o.done = dn; } wtApply(o, T, wlJoin(wlRest(r.wlog, A), wlRest(l.wlog, B))); }
+    const mt = Math.max(r.mt || 0, l.mt || 0); if (mt) o.mt = mt;
+    return o;
+  }
+  const rt = d => { const m = new Map(), re = new Set(Array.isArray(d.re) ? d.re : []), q = OBJ(d.ret); for (const k in q) { const t = Number(q[k]) || 0; m.set(k, (t > 0) === re.has(k) ? t : (Math.abs(t) + 1) * (t > 0 ? -1 : 1)); } return m; };
+  const A = rt(r), B = rt(l), re = new Set(Array.isArray(o.re) ? o.re : []), ret = {};
+  for (const k of new Set([...A.keys(), ...B.keys()])) { const x = A.get(k) || 0, y = B.get(k) || 0, t = Math.abs(x) > Math.abs(y) || (Math.abs(x) === Math.abs(y) && x > y) ? x : y; ret[k] = t; if (t > 0) re.add(k); else re.delete(k); }
+  let list = [...re].sort().slice(-30); if (kind === 'films' && !o.own) { list = []; delete o.seen; }
+  const left = new Set(list); for (const k in ret) if (ret[k] > 0 && !left.has(k)) ret[k] = -(ret[k] + 1);
+  if (list.length) o.re = list; else delete o.re;
+  if (Object.keys(ret).length) o.ret = ret; else delete o.ret;
+  const t = Math.max(r.t || 0, l.t || 0); if (t) o.t = t;
+  return o;
+}
+// rimette un titolo tolto, com'era
+function putBack(kind, id, d) { S[kind][id] = Object.assign(clone(d), { t: Date.now() }); itBack = true; try { save(kind, id); } finally { itBack = false; } }
+// Annulla su film e giochi: torna indietro solo ciò che quell'azione aveva cambiato; quello che nel frattempo ha fatto l'altro telefono resta.
+function undoItem(kind, id, prev, post) {
+  const cur = S[kind][id], J = x => JSON.stringify(x === undefined ? null : x);
+  if (!prev) { delete S[kind][id]; save(kind, id); return; }
+  if (!cur || !post) { putBack(kind, id, prev); return; }
+  const o = Object.assign({}, cur, { t: Date.now() }), L = x => Array.isArray(x) ? x : [];
+  for (const k of new Set([...Object.keys(prev), ...Object.keys(post)])) {
+    if (['t', 'rv', 'rh', 'ft', 'ret', 'dt', 'pl', 'id'].includes(k) || J(prev[k]) === J(post[k])) continue;
+    if (k === 'plays' || k === 're') {
+      const a = L(cur[k]).slice(), more = L(prev[k]).slice(); for (const d of L(post[k])) { const i = more.indexOf(d); if (i >= 0) more.splice(i, 1); else { const j = a.indexOf(d); if (j >= 0) a.splice(j, 1); } }
+      const v = a.concat(more).sort(); if (v.length) o[k] = v; else delete o[k];
+    } else if (J(cur[k]) === J(post[k])) { if (k in prev) o[k] = clone(prev[k]); else delete o[k]; }
+  }
+  S[kind][id] = o; save(kind, id);
+}
+persAll(); itAll('games'); itAll('films');
 const unboot = () => { if (cloud.boot) { cloud.boot = false; render(true); } };
 const dirtyAny = () => KINDS.some(k => Object.keys(dirty[k]).length > 0);
 // Limite dei documenti del db (25.000 in tutto): chi sta per scrivere molti titoli chiede prima docBudget(quanti).
@@ -328,11 +529,16 @@ function setSync(s, n) {
 }
 // Il documento diventa "dirty". La prima volta si conserva accanto la base dell'ultima copia sincronizzata ({ w } visti delle serie,
 // { b } date di film e giochi): alla fusione dice che cosa è stato cambiato qui, tolto compreso. Il vecchio valore 1 resta valido.
+// Dopo una scrittura riuscita la versione nuova va salvata insieme al documento, prima di togliere il segno "dirty": altrimenti, ricaricando,
+// una nostra scrittura arrivata in ritardo sembrerebbe più nuova della copia locale e ne cancellerebbe le modifiche.
+const verCh = {}; let keepT = 0;
+function dirtyKeep() { clearTimeout(keepT); keepT = 0; for (const k in verCh) { delete verCh[k]; LS.set(k, S[k]); } LS.set('dirty', dirty); }
+const keepSoon = () => { if (!keepT) keepT = setTimeout(dirtyKeep, 1000); };
 function save(kind, id) {
-  if (kind === 'shows') persStamp(id); else if (kind === 'games') plStamp(id);
-  LS.set(kind, S[kind]);
+  stampDoc(kind, id); tombKeep();
+  LS.set(kind, S[kind]); delete verCh[kind];
   if (!dirty[kind][id]) dirty[kind][id] = kind === 'shows' ? (cloud.base[id] ? { w: cloud.base[id] } : 1) : (cloud.ibase[kind] && cloud.ibase[kind][id] ? { b: cloud.ibase[kind][id] } : 1);
-  LS.set('dirty', dirty);
+  dirtyKeep();
   const key = kind + '/' + id, p = cloud.pending[key];
   delete cloud.rej[key]; // il documento è cambiato: una scrittura rifiutata prima si può ritentare
   if (p) p.again = true; else push(kind, id); // scrittura in corso: riparte da sola con il contenuto nuovo
@@ -364,18 +570,22 @@ function runPush(key, p) {
   const kind = p.kind, id = p.id, col = cloud.cols[kind];
   p.queued = false; cloud.run++;
   (async () => {
-    let ok = false, sent = null, code = '';
+    let ok = false, sent = null, gone = false, code = '';
     try {
       do {
         p.again = false;
-        const v = S[kind][id], ref = col.doc(String(id));
-        sent = v ? clone(v) : null;
-        if (sent) {
+        const v = S[kind][id], ref = col.doc(String(id)), tb = !v && TB[key];
+        sent = v ? clone(v) : null; gone = !v;
+        if (tb) { // titolo tolto: si scrive il segno, così l'altro telefono sa quando è successo. Se il db non lo accetta, si cancella e basta
+          p.sent = Object.assign(clone(tb), { rh: ['0'], rv: newRv() });
+          try { await ref.set(p.sent); } catch (e) { if (!['error', 'invalid_argument'].includes(e && e.code)) throw e; await ref.delete(); }
+          rebase(kind, id, null);
+        } else if (sent) {
           // la versione nuova discende dall'ultima sincronizzata: a quel punto lo stato locale ha già dentro l'ultimo remoto noto (applySnap)
           const lv = cloud.ver[key] || verOf(v);
           sent.rh = [lv.rv].concat(lv.rh).slice(0, RHMAX); sent.rv = newRv(); p.sent = sent;
           await ref.set(sent);
-          const cur = S[kind][id]; if (cur) { cur.rh = sent.rh.slice(); cur.rv = sent.rv; }
+          const cur = S[kind][id]; if (cur) { cur.rh = sent.rh.slice(); cur.rv = sent.rv; verCh[kind] = 1; }
           rebase(kind, id, sent);
         } else { p.sent = null; await ref.delete(); rebase(kind, id, null); }
       } while (p.again);
@@ -383,9 +593,9 @@ function runPush(key, p) {
     } catch (e) { code = String((e && e.code) || 'error'); }
     delete cloud.pending[key]; cloud.run--;
     if (ok) {
-      delete dirty[kind][id]; delete cloud.rej[key]; LS.set('dirty', dirty);
+      delete dirty[kind][id]; delete cloud.rej[key]; keepSoon();
       // una cancellazione riuscita libera posto: i titoli rimasti fuori per lo spazio ripartono
-      if (!sent && cloud.full) { cloud.full = false; for (const k in cloud.rej) if (cloud.rej[k] === 'quota_exceeded') delete cloud.rej[k]; setTimeout(flush, 0); }
+      if (gone && cloud.full) { cloud.full = false; for (const k in cloud.rej) if (cloud.rej[k] === 'quota_exceeded') delete cloud.rej[k]; setTimeout(flush, 0); }
       if (!dirtyAny()) { clearTimeout(cloud.timer); cloud.timer = 0; cloud.wait = 0; cloud.code = ''; }
     } else if (REJECT.includes(code)) {
       cloud.rej[key] = code; cloud.code = code;
@@ -523,9 +733,7 @@ function mergeDoc(kind, remote, local, base) {
     const t = Math.max(Number(fr[g]) || 0, Number(fl[g]) || 0); if (t) ft[g] = t;
   }
   if (Object.keys(ft).length) out.ft = ft; else delete out.ft;
-  const wl = Object.assign({}, obj(remote.wlog)), lw = obj(local.wlog); for (const k in lw) wl[k] = Math.max(Number(wl[k]) || 0, Number(lw[k]) || 0);
-  // un mese già compattato (AAAA-MM) su una copia e ancora a giorni sull'altra: resta il mese, col valore più alto tra il suo e la somma dei giorni
-  for (const k in wl) if (/^\d{4}-\d{2}$/.test(k)) { let sum = 0; for (const d in wl) if (d.length === 10 && d.startsWith(k + '-')) { sum += Number(wl[d]) || 0; delete wl[d]; } wl[k] = Math.max(Number(wl[k]) || 0, sum); }
+  const wl = wlJoin(obj(remote.wlog), obj(local.wlog));
   const dn = Object.assign({}, obj(remote.done)), ld = obj(local.done); for (const k in ld) if (!dn[k] || String(ld[k]) < String(dn[k])) dn[k] = ld[k];
   // una stagione che risulta completa solo dopo la fusione (un episodio qui, l'ultimo là) prende la data di oggi come fine
   const fullW = (X, sn) => { const v = String((X.watched || {})[sn.n] || ''); return v.length >= sn.eps && !v.slice(0, sn.eps).includes('0'); };
@@ -542,53 +750,101 @@ function sameDocs(a, b) { try { return JSON.stringify(a) === JSON.stringify(b); 
 //   e il risultato viene riscritto, così chi è rimasto indietro non cancella il lavoro dell'altro;
 // - senza modifiche locali: si prende il remoto, tranne quando è stato scritto partendo da una versione più vecchia della nostra
 //   (un dispositivo rimasto indietro ha sovrascritto la nostra ultima scrittura): se ricordiamo l'antenato comune si fonde e si riscrive.
+// Dove gli elementi hanno il loro tempo decide fuse(); base e antenati servono solo per ciò che non ce l'ha. Un titolo tolto resta come segno (TB):
+// torna solo se qualcuno ci ha fatto qualcosa dopo.
 function applySnap(kind, snap) {
   if (snap.metadata && snap.metadata.fromCache) return;
-  const next = {}, seen = {}, first = !cloud.ready[kind], again = []; cloud.heal = new Set();
+  const next = {}, seen = {}, first = !cloud.ready[kind], again = [], stale = []; cloud.heal = new Set(); let ch = false, dch = false;
   const lean = d => { const o = Object.assign({}, d); delete o.rv; delete o.rh; return o; };
+  const redo = id => { if (!dirty[kind][id]) dirty[kind][id] = 1; again.push(id); }, clean = id => { if (cloud.pending[kind + '/' + id]) redo(id); else if (dirty[kind][id]) { delete dirty[kind][id]; dch = true; } };
+  const alive = d => kind === 'shows' || listed(d) || docKept(kind, d);
+  const withPl = (m, a, b) => { if (kind !== 'games') return m; const j = plJoin(a, b), v = plLive(j).slice(-500); if (j.size) m.pl = plOut(j); if (v.length) m.plays = v; else delete m.plays; return m; };
+  const tombOf = m => { const o = { x: 1, t: m.t || 0, ft: OBJ(m.ft) }; for (const k of ['ret', 'pl', 'dt']) if (m[k]) o[k] = m[k]; return o; };
+  const undead = t => { const o = Object.assign({}, t); delete o.x; return o; };
   for (const d of snap.docs) {
-    const id = d.id, key = kind + '/' + id, p = cloud.pending[key], mark = dirty[kind][id], loc = S[kind][id];
+    const id = d.id, key = kind + '/' + id, p = cloud.pending[key], mark = dirty[kind][id], raw = d.data(); let loc = S[kind][id];
     seen[id] = 1;
-    const r = clone(d.data()), ok = VALID[kind](r);
+    if (loc && !mark && !p && raw && typeof raw.rv === 'string' && raw.rv && cloud.ver[key] && raw.rv === cloud.ver[key].rv) { next[id] = loc; continue; } // la versione che abbiamo già
+    const r = clone(raw), ok = VALID[kind](r), tb = TB[key], echo = !!(p && p.sent && r && typeof r.rv === 'string' && p.sent.rv === r.rv), linked = !!(mark && mark.l);
+    if (r && r.x === 1 && !ok) { // titolo tolto sull'altro telefono (o da qui)
+      if (first && (r.dt || r.t || 0) < Date.now() - 90 * 864e5 && !loc) { if (stale.length < 20) stale.push(id); continue; }
+      if (echo) { if (loc) next[id] = loc; continue; }
+      const t = lean(r); if (loc) loc = Object.assign({}, loc); // copia: chi tiene i tempi noti (pers, itk) si accorge che è cambiato
+      if (loc && t.j && (mark || p)) { loc.dt = Math.max(loc.dt || 0, t.dt); next[id] = loc; redo(id); continue; } // tolta solo perché doppia, e qui c'è altro da unire: ci pensa dedupe
+      if (!loc) {
+        let j = t; if (tb && !(t.dt && !t.ft && t.dt >= Math.max(tb.dt || 0, tb.t || 0))) j = tb.dt && !tb.ft && tb.dt >= Math.max(t.dt || 0, t.t || 0) ? tb : tombOf(withPl(fuse(kind, undead(t), undead(tb), undead(t)), plRead(t.pl), plRead(tb.pl)));
+        if (!tb || canonDoc(j) !== canonDoc(tb)) bury(kind, id, j);
+        if (canonDoc(j) !== canonDoc(t)) redo(id); else clean(id);
+        continue;
+      }
+      if (linked) { const u = CLK(t.dt, t.t), v = kind === 'shows' ? persOf(loc).v : itOf(loc).v; loc.ft = Object.assign({}, loc.ft); for (const g in v) if (v[g]) loc.ft[g] = u; if (t.dt) loc.dt = t.dt; next[id] = loc; redo(id); continue; } // telefono appena collegato: niente va perso
+      if (t.ft && kind !== 'shows') {
+        const m = withPl(fuse(kind, undead(t), loc, loc), plRead(t.pl), plOf(loc));
+        if (alive(m)) { delete m.rh; delete m.rv; next[id] = m; ch = true; redo(id); continue; }
+        const j = tombOf(m); bury(kind, id, j); rebase(kind, id, null); ch = true; if (canonDoc(j) !== canonDoc(t)) redo(id); else clean(id); continue;
+      }
+      if (lastTouch(kind, loc) > (t.dt || 0) || (loc.dt || 0) >= (t.dt || 0)) { if (t.dt) loc.dt = Math.max(loc.dt || 0, t.dt); next[id] = loc; ch = true; redo(id); continue; }
+      bury(kind, id, t); rebase(kind, id, null); ch = true; clean(id); continue;
+    }
     if (ok && r.id == null) r.id = id;
+    if (!loc && ok && tb && !echo) { // tolto qui: resta tolto, se nessuno ci ha fatto qualcosa dopo
+      if (tb.ft && kind !== 'shows') {
+        const m = withPl(fuse(kind, r, undead(tb), r), plOf(r), plRead(tb.pl));
+        if (alive(m)) { dig(kind, id); rebase(kind, id, r); next[id] = m; ch = true; if (canonDoc(m) !== canonDoc(r)) redo(id); else clean(id); }
+        else { bury(kind, id, tombOf(m)); redo(id); }
+      } else if ((r.dt || 0) >= tb.dt || lastTouch(kind, r) > tb.dt) { dig(kind, id); rebase(kind, id, r); next[id] = r; ch = true; clean(id); }
+      else redo(id);
+      continue;
+    }
     const rv = verOf(r), lv = cloud.ver[key] || verOf(loc);
+    if (kind !== 'shows' && loc && ok && !linked && rv.rv !== lv.rv && !echo) { // tolto e poi riaggiunto: la copia di prima non torna
+      if ((r.dt || 0) > (loc.dt || 0) && lastTouch(kind, loc) <= r.dt) { rebase(kind, id, r); next[id] = r; ch = true; clean(id); if (kind === 'games') PLK.delete(String(id)); continue; }
+      if ((loc.dt || 0) > (r.dt || 0) && lastTouch(kind, r) <= loc.dt) { next[id] = loc; redo(id); continue; }
+    }
     if (mark || p) {
       if (!loc) continue; // tolto qui: la cancellazione è in arrivo
-      if (!ok || (p && p.sent && rv.rv !== '0' && p.sent.rv === rv.rv) || (rv.rv === lv.rv && (!first || rv.rv !== '0'))) { next[id] = loc; continue; }
+      if (!ok || echo || (rv.rv === lv.rv && (!first || rv.rv !== '0'))) { next[id] = loc; continue; }
       const known = rv.rv === '0' || lv.rv === rv.rv || rv.rh.includes(lv.rv); // il remoto discende dalla versione su cui abbiamo lavorato: la base accanto al "dirty" è quella giusta
       const anc = known ? markBase(mark) : ancBase(key, rv, lv);
-      const m = mergeDoc(kind, r, loc, anc === undefined ? null : anc);
+      const m = fuse(kind, r, loc, mergeDoc(kind, r, loc, anc === undefined ? null : anc));
       if (rv.rv !== '0') { m.rh = rv.rh.slice(); m.rv = rv.rv; } else { delete m.rh; delete m.rv; }
       if (!dirty[kind][id]) dirty[kind][id] = 1;
-      rebase(kind, id, r); next[id] = m; again.push(id);
+      rebase(kind, id, r); next[id] = m; ch = true;
+      if (!p && canonDoc(m) === canonDoc(r)) clean(id); else again.push(id); // già tutto online (per esempio una risposta persa): niente da riscrivere
       continue;
     }
     if (!ok) continue;
-    if (loc && rv.rv !== '0' && lv.rv !== '0' && rv.rv !== lv.rv && !rv.rh.includes(lv.rv) && !lv.rh.includes(rv.rv)) {
-      const anc = ancBase(key, rv, lv);
-      if (anc !== undefined) {
-        const m = mergeDoc(kind, r, loc, anc); m.rh = rv.rh.slice(); m.rv = rv.rv;
-        if (!sameDocs(lean(m), lean(r))) { dirty[kind][id] = 1; rebase(kind, id, r); next[id] = m; again.push(id); continue; }
-      }
+    let m = r, push1 = false;
+    if (loc && rv.rv !== lv.rv && !rv.rh.includes(lv.rv)) { // scritto senza conoscere la nostra versione: ciò che manca torna al suo posto
+      const anc = rv.rv !== '0' && lv.rv !== '0' && !lv.rh.includes(rv.rv) ? ancBase(key, rv, lv) : undefined;
+      m = fuse(kind, r, loc, anc !== undefined ? mergeDoc(kind, r, loc, anc) : r); m.rh = rv.rh.slice(); m.rv = rv.rv; if (rv.rv === '0') { delete m.rh; delete m.rv; }
+      if (canonDoc(m) === canonDoc(r)) m = r; else { push1 = true; if (anc === undefined) cloud.heal.add(id); }
     }
-    next[id] = r; rebase(kind, id, r);
     // un telefono rimasto indietro ha scritto sopra senza conoscere alcune partite: tornano al loro posto (non se il gioco è stato tolto e riaggiunto)
     if (kind === 'games' && loc && PLK.has(String(id)) && rv.rh.some(v => v !== '0')) {
-      const a = plOf(r), m = plJoin(PLK.get(String(id)), a);
-      if (!plSame(m, a)) { const g = next[id] = Object.assign({}, r, { pl: plOut(m) }), v = plLive(m).slice(-500); if (v.length) g.plays = v; else delete g.plays; dirty[kind][id] = 1; rebase(kind, id, r); cloud.heal.add(id); again.push(id); }
+      const a = plOf(m), j = plJoin(PLK.get(String(id)), a);
+      if (!plSame(j, a)) { const g = m = Object.assign({}, m, { pl: plOut(j) }), v = plLive(j).slice(-500); if (v.length) g.plays = v; else delete g.plays; cloud.heal.add(id); push1 = true; }
     }
+    if (push1) redo(id);
+    next[id] = m; rebase(kind, id, r);
+    if (!ch && (!loc || canonDoc(m) !== canonDoc(loc))) ch = true;
   }
-  for (const id in S[kind]) if (!seen[id] && dirty[kind][id]) next[id] = S[kind][id];
+  for (const id in S[kind]) if (!seen[id] && !next[id]) { if (dirty[kind][id]) next[id] = S[kind][id]; else ch = true; }
   if (kind === 'shows') { for (const id in cloud.base) if (!next[id]) rebase(kind, id, null); }
   else for (const id in cloud.ibase[kind]) if (!next[id]) rebase(kind, id, null);
-  if (!first && !again.length && sameDocs(next, S[kind])) return; // eco di una scrittura appena fatta: niente da salvare né da ridisegnare
-  S[kind] = next; LS.set(kind, next);
-  if (kind === 'shows') persAll(); else if (kind === 'games') plKnowAll();
-  if (again.length) LS.set('dirty', dirty);
-  if (first) { cloud.ready[kind] = true; for (const id in dirty[kind]) push(kind, id); }
-  for (const id of again) { const p = cloud.pending[kind + '/' + id]; delete cloud.rej[kind + '/' + id]; if (p) p.again = true; else push(kind, id); }
-  if (first || again.length) syncShow();
-  render(true);
+  tombKeep();
+  // solo versioni nuove dello stesso contenuto: si tengono, senza ridisegnare. Eco di una scrittura appena fatta: niente da salvare
+  let moved = false; if (!ch) for (const id in next) if (next[id] !== S[kind][id]) { moved = true; break; }
+  if (first || again.length || ch || moved) {
+    S[kind] = next; LS.set(kind, next); delete verCh[kind];
+    if (kind === 'shows') persAll(); else { itAll(kind); if (kind === 'games') plKnowAll(); }
+  }
+  if (again.length || dch) dirtyKeep();
+  if (first) { cloud.ready[kind] = true; for (const id in dirty[kind]) push(kind, id); for (const id of stale) cloud.cols[kind].doc(id).delete().catch(() => {}); } // segni più vecchi di 90 giorni: via del tutto
+  for (const id of again) { const p = cloud.pending[kind + '/' + id]; delete cloud.rej[kind + '/' + id]; if (!p) push(kind, id); else if (!first) p.again = true; } // al primo arrivo la scrittura appena partita ha già il contenuto giusto
+  if (first || again.length || dch) syncShow();
+  // primo arrivo identico alla copia già a schermo: niente ridisegno (con centinaia di titoli erano tre in fila all'apertura)
+  if ((first && !Object.keys(next).length) || again.length || ch) render(true);
 }
 // ext: archivio fornito dalla versione indipendente ({ db, uid }), con la stessa forma di quello di Claude
 async function initCloud(ext) {
@@ -703,13 +959,21 @@ function markTba(seasons, status) {
   return seasons;
 }
 // fn riceve la serie com'è adesso nello stato: mai l'oggetto catturato al disegno, che uno snapshot può aver sostituito
+// Annulla rimette solo ciò che quell'azione ha cambiato e che nessuno ha toccato dopo: gli episodi segnati intanto sull'altro telefono restano.
 function withUndo(show, fn, msg) {
   const id = show.id, cur = S.shows[id]; if (!cur) return;
-  const before = clone(cur.watched || {}), lastBefore = cur.last || null, sm0 = summary(cur);
+  const before = clone(cur.watched || {}), lastBefore = cur.last || null, sm0 = summary(cur), T0 = wtRead(cur);
   // [extra] HOOKS.watch aggiorna registro episodi, fine stagione e pausa: Annulla rimette com'erano anche quei campi (UNDOK)
-  const snap = {}; for (const k of UNDOK) if (cur[k] !== undefined) snap[k] = clone(cur[k]);
-  const r = fn(cur); cur.last = Date.now(); for (const f of HOOKS.watch) f(cur, before); save('shows', id); fxShowDiff(cur, before, sm0); render(true);
-  toast(typeof msg === 'function' ? msg(r) : msg, () => { const c = S.shows[id]; if (!c) return; const after = clone(c.watched || {}), sm1 = summary(c); c.watched = before; c.last = lastBefore; for (const k of UNDOK) { if (k in snap) c[k] = snap[k]; else delete c[k]; } save('shows', id); fxShowDiff(c, after, sm1); render(true); });
+  const pick = c => { const o = {}; for (const k of UNDOK) if (c[k] !== undefined) o[k] = clone(c[k]); return o; }, snap = pick(cur), J = x => JSON.stringify(x === undefined ? null : x);
+  const r = fn(cur); cur.last = Date.now(); for (const f of HOOKS.watch) f(cur, before); save('shows', id);
+  const post = clone(cur.watched || {}), did = pick(cur), lastDid = cur.last; fxShowDiff(cur, before, sm0); render(true);
+  toast(typeof msg === 'function' ? msg(r) : msg, () => {
+    const c = S.shows[id]; if (!c) return; const after = clone(c.watched || {}), sm1 = summary(c), w = Object.assign({}, c.watched);
+    for (const sn of new Set([...Object.keys(before), ...Object.keys(post)])) { const a = String(before[sn] || ''), b = String(post[sn] || ''), x = String(w[sn] || '').padEnd(b.length, '0').split(''); for (let i = 0; i < x.length; i++) if ((a[i] === '1') !== (b[i] === '1') && (x[i] === '1') === (b[i] === '1')) x[i] = a[i] === '1' ? '1' : '0'; w[sn] = x.join(''); }
+    c.watched = w; if (c.last === lastDid) c.last = lastBefore;
+    for (const k of UNDOK) if (J(snap[k]) !== J(did[k]) && J(c[k]) === J(did[k])) { if (k in snap) c[k] = snap[k]; else delete c[k]; }
+    wtHint = T0; try { save('shows', id); } finally { wtHint = null; } fxShowDiff(c, after, sm1); render(true);
+  });
 }
 const UNDOK = ['wlog', 'done', 'hold', 'holdAt']; // [extra] campi che seguono l'Annulla di withUndo
 const code = e => 'S' + e.s + ' · E' + e.e;
@@ -1113,7 +1377,7 @@ const docKept = (kind, d) => HOOKS.keep.some(f => { try { return f(kind, d); } c
 function dropItem(kind, id) {
   const prev = S[kind][id]; if (!prev) return;
   const copy = clone(prev); delete S[kind][id]; save(kind, id); render(true);
-  toast((copy.name || '').slice(0, 60) + ' tolto da Ripiano', () => { S[kind][id] = Object.assign(copy, { t: Date.now() }); save(kind, id); render(true); });
+  toast((copy.name || '').slice(0, 60) + ' tolto da Ripiano', () => { if (S[kind][id]) return; putBack(kind, id, copy); render(true); });
 }
 function setItem(kind, id, base, patch) {
   const prev = S[kind][id] ? clone(S[kind][id]) : null;
@@ -1126,10 +1390,12 @@ function setItem(kind, id, base, patch) {
   fxItemDiff(kind, id, prev, cur);
   const kept = !listed(cur) && docKept(kind, cur); // senza stato ma con partite o note: resta, tra i "Solo appunti"
   if (!listed(cur) && !kept) delete S[kind][id]; else S[kind][id] = cur;
-  save(kind, id); render(true);
+  itSoft = true; itTouch = new Set(Object.keys(patch).filter(k => !ISKIP.has(k)).map(k => IGRP[k] || k));
+  try { save(kind, id); } finally { itSoft = false; itTouch = null; }
+  const post = S[kind][id] ? clone(S[kind][id]) : null; render(true);
   const cfg = kind === 'films' ? SHELF.film : SHELF.giochi;
   const off = !prev ? '' : prev.own && patch.own === false ? cfg.offOwn : prev.wish && patch.wish === false && !('own' in patch) ? cfg.offWish : prev.rate != null && patch.rate === null ? ': voto tolto' : '';
-  if (off) toast((prev.name || base.name || '').slice(0, 60) + off + (kept ? '. Restano i tuoi appunti' : ''), () => { fxItemDiff(kind, id, S[kind][id], prev); S[kind][id] = prev; save(kind, id); render(true); });
+  if (off) toast((prev.name || base.name || '').slice(0, 60) + off + (kept ? '. Restano i tuoi appunti' : ''), () => { fxItemDiff(kind, id, S[kind][id], prev); undoItem(kind, id, prev, post); render(true); });
 }
 const num = n => Number(n).toLocaleString('it-IT', { useGrouping: 'always' });
 // generi (bit del campo g) e piattaforme italiane (bit del campo prov, solo serie, dati di febbraio 2026)
@@ -1432,7 +1698,7 @@ function sheetShow(body) {
     if (performance.now() - sheet.confirmAt < 600) return; // doppio tocco: la conferma deve essere un gesto distinto
     const cur = S.shows[id]; if (!cur) { closeSheet(); return; }
     const copy = clone(cur); delete S.shows[id]; save('shows', id); closeSheet();
-    toast(copy.title + ' rimossa', () => { S.shows[copy.id] = copy; save('shows', copy.id); render(true); });
+    toast(copy.title + ' rimossa', () => { if (S.shows[copy.id]) return; S.shows[copy.id] = copy; save('shows', copy.id); render(true); });
   } }, sheet.confirm ? 'Tocca ancora per rimuovere' : 'Rimuovi la serie');
   body.append(h('div', { class: 'row' },
     h('button', { class: 'btn ghost small', 'data-k': 'upd', disabled: !!sheet.busy, onclick: async () => {
@@ -1628,7 +1894,7 @@ function itemRow(cfg, id, name, year, meta, side) {
   if (cov && side) meta = meta.concat(cfg.kind === 'games' ? 'n. ' + side[0] + ' BGG' : 'IMDb ' + side[0]); // titolo italiano e anno per primi, il voto in coda
   return h('div', { class: 'card' + (cov ? ' sc-card' : ''), 'data-flip': id },
     cov ? cov(name, year, info ? info.g || 0 : 0, false, cfg.kind + ':' + id) : side ? h('div', { class: 'rank num' }, side[0], h('small', {}, side[1])) : null,
-    h('button', { class: 'main', onclick: () => openSheet({ type: 'item', tab: S.tab, id, name, year }), 'aria-label': 'Apri ' + name }, h('span', { class: 't' }, name), h('span', { class: 'm num' }, meta.filter(Boolean).join(' · '), mine.wish ? ' · ' + cfg.wishMeta : '')),
+    h('button', { class: 'main', onclick: () => openSheet({ type: 'item', tab: cfg === SHELF.film ? 'film' : 'giochi', id, name, year }), 'aria-label': 'Apri ' + name }, h('span', { class: 't' }, name), h('span', { class: 'm num' }, meta.filter(Boolean).join(' · '), mine.wish ? ' · ' + cfg.wishMeta : '')),
     mine.rate != null ? fx(h('span', { class: 'vote num', 'aria-label': 'Il tuo voto: ' + dec(mine.rate) }, dec(mine.rate)), 'rate:' + fk, 'fx-stamp', '') : null,
     fx(h('button', { class: 'own' + (cfg.ownCmp ? ' cmp' : ''), 'aria-pressed': mine.own ? 'true' : 'false', 'aria-label': cfg.ownAria[mine.own ? 1 : 0] + name, onclick: () => setItem(cfg.kind, id, { name, year }, { own: !mine.own }) }, mine.own ? cfg.owned : cfg.own), 'own:' + fk, 'fx-on', 'fx-off'));
 }
@@ -1637,7 +1903,7 @@ function collCatDone() { if (VIEWS[S.seg[S.tab]] === viewCollezione) render(true
 function viewCollezione(root) {
   const cfg = SHELF[S.tab], st = S.sh[S.tab], all = Object.values(S[cfg.kind]);
   const cat = loadCat(cfg.kind, collCatDone);
-  const f = { all: all.filter(listed), own: all.filter(g => g.own), rate: all.filter(g => g.rate != null), wish: all.filter(g => g.wish), notes: all.filter(g => !listed(g)) };
+  const f = { all: all.filter(listed), own: all.filter(g => g.own), rate: all.filter(g => g.rate != null), wish: all.filter(g => g.wish), notes: all.filter(g => !listed(g) && docKept(cfg.kind, g)) };
   if (waiting(cfg.kind)) { root.append(skel(4)); return; }
   if (!all.length) { root.append(h('div', { class: 'empty' }, h('h3', {}, cfg.emptyH), h('p', {}, cfg.emptyP), h('button', { class: 'btn', onclick: () => { S.seg[S.tab] = catSeg(S.tab); render(); const q = $('gq'); if (q) q.focus(); } }, 'Apri il catalogo'))); return; }
   // [extra] filtri, ordinamenti e barra aggiunti dai moduli: cfg.xfilters [chiave, etichetta, g => bool] (chip mostrato se non vuoto),
@@ -1696,7 +1962,8 @@ function catalogMore(what) {
   const m = $('gmore'); if (m && c.full) m.remove(); else if (m && c.moreErr) drawCatalog();
 }
 function drawCatalogIn(box) {
-  const cfg = SHELF[S.tab], st = S.sh[S.tab], c = loadCat(cfg.kind, drawCatalog);
+  const cfg = SHELF[S.tab], st = S.sh[S.tab]; if (!cfg) return; // catalogo arrivato mentre si passa alle serie: la vista sta per cambiare
+  const c = loadCat(cfg.kind, drawCatalog);
   if (c.err) { box.append(h('p', { class: 'note', style: 'color:var(--warn)' }, 'Non riesco a caricare il catalogo. Controlla la connessione e riprova.'), h('button', { class: 'btn ghost small', style: 'align-self:flex-start', onclick: () => { catRetry(cfg.kind); drawCatalog(); } }, 'Riprova')); return; }
   if (!c.rows) { box.append(h('h2', { class: 'sec', role: 'status' }, 'Carico il catalogo…'), skel(6)); return; }
   catOn(cfg.kind, catalogMore);
@@ -1805,9 +2072,11 @@ function focusBack(root, k) {
   if (!el && !k.flip) el = [...root.querySelectorAll('button, a, select, input')].find(b => b.tagName === k.tag && (k.label ? b.getAttribute('aria-label') === k.label : b.textContent === k.text)) || null;
   if (el && !el.disabled) try { el.focus({ preventScroll: true }); } catch (e) {}
 }
-let started = false;
+let started = false, late = false, lateOk = false;
 function render(keepScroll) {
   if (!started) return; // un file aggiuntivo può chiamare render() prima di start(): il primo disegno spetta a start()
+  // mentre la pagina carica ogni file aggiuntivo chiede un ridisegno: con molti titoli se ne fa uno solo, alla fine
+  if (document.readyState === 'loading' && !lateOk && (late || KINDS.reduce((n, k) => n + Object.keys(S[k]).length, 0) > 80)) { if (!late) { late = true; document.addEventListener('DOMContentLoaded', () => render(), { once: true }); setTimeout(() => { lateOk = true; if (document.readyState === 'loading') render(); }, 1500); } return; } // un file che tarda non lascia la pagina vuota
   applyWant(); segFix();
   const seg = drawChrome();
   const root = $('view'), main = $('main'), top = main.scrollTop, key = S.tab + ':' + seg, same = root.dataset.k === key;

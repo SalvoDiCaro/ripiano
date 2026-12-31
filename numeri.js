@@ -317,7 +317,7 @@
         fi.imdb.down.length ? [h('h4', {}, 'Ti hanno convinto meno'), h('ul', { class: 'nm-list' }, fi.imdb.down.map(row))] : null, note('Su ' + num(fi.imdb.n) + ' film votati.')));
     }
     if (fi.views.length) {
-      root.append(card('Film per mese', monthsCols(st.m12, st.m12.films, 'Film per mese'), note('Solo le visioni con una data, revisioni comprese.')));
+      root.append(card('Film per mese', monthsCols(st.m12, st.m12.films, 'Film per mese'), note('Solo le visioni con una data, comprese quelle ripetute.')));
       const wd = [1, 2, 3, 4, 5, 6, 0], im = fi.wd.indexOf(Math.max(...fi.wd));
       root.append(card('Giorno preferito', say('Il tuo giorno da film è ', h('strong', {}, GIORNIL[im]), '.'), cols(wd.map(i => fi.wd[i]), wd.map(i => GIORNI[i]), { what: 'Film per giorno della settimana', at: ' di ', full: wd.map(i => GIORNIL[i]) })));
     }

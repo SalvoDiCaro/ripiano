@@ -535,13 +535,13 @@
       else if (it.imdb && cat.idx.has(it.imdb)) { id = it.imdb; const r = cat.rows[cat.idx.get(id)]; name = r.name; year = r.year || year; }
       else if (it.imdb && it.anyKind) {
         const ty = it.type || '', ser = CAT.series && CAT.series.idx && CAT.series.idx.has(it.imdb);
-        miss(tab, it.title || it.imdb, it.year, ser || /series|serie/i.test(ty) ? 'è una serie: le serie non hanno voto, aggiungila dalla scheda Serie' : /episod/i.test(ty) ? 'è un episodio' : /game/i.test(ty) ? 'è un videogioco' : 'non è nel catalogo');
+        miss(tab, it.title || it.imdb, it.year, ser || /series|serie/i.test(ty) ? 'è una serie: aggiungila dalla sezione Serie' : /episod/i.test(ty) ? 'è un episodio' : /game/i.test(ty) ? 'è un videogioco' : 'non è nel catalogo');
         P.films.unm++; continue;
       } else if (it.imdb && !it.title) { miss(tab, it.imdb, it.year, 'non è nel catalogo'); P.films.unm++; continue; }
       else {
         const r = it.imdb ? { i: -1, st: 'none', m: null } : viaTitle('films', it.title, it.year);
         if (r.i >= 0) { const row = cat.rows[r.i]; id = row.id; name = row.name; year = row.year || year; }
-        else if (r.st === 'none') { miss(tab, it.title, it.year, r.m && r.m.series ? 'è una serie, non un film: aggiungila dalla scheda Serie' : 'non è nel catalogo'); P.films.unm++; continue; }
+        else if (r.st === 'none') { miss(tab, it.title, it.year, r.m && r.m.series ? 'è una serie, non un film: aggiungila dalla sezione Serie' : 'non è nel catalogo'); P.films.unm++; continue; }
         else { P.films.amb++; continue; }
       }
       P[kind].matched++;
@@ -635,6 +635,7 @@
     : String(d.t || 0);
   // stessa forma che usa save() di app.js: accanto al segno "da inviare" resta la base dell'ultima copia sincronizzata, che serve alla fusione
   const markDirty = (kind, id) => {
+    if (typeof stampDoc === 'function') stampDoc(kind, id);
     if (dirty[kind][id]) return;
     const ib = kind !== 'shows' && cloud.ibase && cloud.ibase[kind] ? cloud.ibase[kind][id] : null;
     dirty[kind][id] = kind === 'shows' ? (cloud.base[id] ? { w: cloud.base[id] } : 1) : ib ? { b: ib } : 1;
@@ -710,7 +711,7 @@
         if (i % PAGE === PAGE - 1) { setStatus(label + ' ' + num(i + 1) + ' di ' + num(list.length), (i + 1) / list.length * 0.3); await tick(); }
       }
       for (const k of kinds) LS.set(k, S[k]);
-      LS.set('dirty', dirty);
+      if (typeof dirtyKeep === 'function') dirtyKeep(); else LS.set('dirty', dirty); if (typeof tombKeep === 'function') tombKeep();
       return await drain(list, n => setStatus(label + ' ' + num(n) + ' di ' + num(list.length), 0.3 + 0.7 * n / Math.max(1, list.length)));
     } finally { park(false); }
   }
@@ -855,7 +856,7 @@
     section(body, 'help', 'Dove trovo i file', null, false, box => {
       const li = (name, text) => h('p', { class: 'imp-help' }, h('strong', {}, name + '. '), text);
       box.append(li('TV Time', 'Lo zip scaricato prima della chiusura del servizio, di solito gdpr-data.zip.'),
-        li('Trakt', 'Dal sito, con il tuo profilo: Impostazioni, sezione Dati, esportazione dei dati. Lo zip arriva per posta.'),
+        li('Trakt', 'Dal sito, con il tuo profilo: Impostazioni, sezione Dati, esportazione dei dati. Lo zip arriva via email.'),
         li('Letterboxd', 'Dal sito, con il tuo profilo: Impostazioni, sezione Dati, esportazione dei dati. Scarichi uno zip.'),
         li('IMDb', 'Dal sito, con il tuo profilo: apri I tuoi voti oppure la Watchlist e usa il comando Esporta della pagina.'),
         li('BoardGameGeek', 'Dal sito, con il tuo profilo: apri la tua collezione e usa il comando di esportazione in CSV.'),

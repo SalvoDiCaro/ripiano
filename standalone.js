@@ -388,7 +388,7 @@
   }
 
   // ---------- copia dei dati (esporta e ripristina) ----------
-  const SKIP = ['autoref', 'art2', 'gart', 'gart2', 'artv', 'space'];
+  const SKIP = ['autoref', 'art2', 'gart', 'gart2', 'artv', 'space', 'tomb'];
   function dump() { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(KEY) && !SKIP.includes(k.slice(KEY.length))) o[k.slice(KEY.length)] = localStorage.getItem(k); } return { app: 'ripiano', v: 1, at: new Date().toISOString(), data: o }; }
   function sheetDati(body) {
     $('sheet-title').textContent = 'Dati e condivisione';
@@ -415,7 +415,7 @@
         } catch (x) { sheet.pending = null; sheet.msg = 'Questo file non è una copia di Ripiano.'; renderSheet(); }
       } }),
       sheet.pending ? h('button', { class: 'btn ghost danger', type: 'button', onclick: () => {
-        try { for (const k in sheet.pending.data) if (typeof sheet.pending.data[k] === 'string') localStorage.setItem(KEY + k, sheet.pending.data[k]); localStorage.removeItem(KEY + 'dirty'); if (SPACE) linkTo(SPACE); else location.reload(); }
+        try { for (const k in sheet.pending.data) if (typeof sheet.pending.data[k] === 'string') localStorage.setItem(KEY + k, sheet.pending.data[k]); localStorage.removeItem(KEY + 'dirty'); localStorage.removeItem(KEY + 'tomb'); if (SPACE) linkTo(SPACE); else location.reload(); }
         catch (x) { sheet.msg = 'Spazio insufficiente su questo telefono.'; renderSheet(); }
       } }, 'Sostituisci i dati di questo telefono') : null,
       msg].filter(Boolean));
@@ -442,10 +442,10 @@
     const list = Object.values(S.shows).sort((a, b) => a.id < b.id ? -1 : 1), kept = []; let n = 0;
     for (const s of list) {
       const k = kept.find(x => sameShow(x, s)); if (!k) { kept.push(s); continue; }
-      const m = mergeDoc('shows', s, k, null); m.id = k.id;
+      const m = fuse('shows', s, k, mergeDoc('shows', s, k, null)); m.id = k.id;
       for (const f of ['rv', 'rh']) if (k[f] != null) m[f] = k[f]; else delete m[f];
       for (const f of ['imdb', 'tvmaze', 'img']) if (m[f] == null && (k[f] || s[f])) m[f] = k[f] || s[f];
-      kept[kept.indexOf(k)] = S.shows[k.id] = m; delete S.shows[s.id]; save('shows', k.id); save('shows', s.id); n++;
+      kept[kept.indexOf(k)] = S.shows[k.id] = m; pers[k.id] = persOf(m); delete S.shows[s.id]; save('shows', k.id); joinId = k.id; try { save('shows', s.id); } finally { joinId = ''; } n++;
     }
     if (n) { render(true); if (sheet && sheet.id && !S.shows[sheet.id] && sheet.type === 'show') closeSheet(); }
   }
@@ -508,8 +508,8 @@
   // prima di collegarsi tutto quello che c'è qui viene segnato "da inviare": si unisce a quello dello scaffale, niente va perso
   function linkTo(code) {
     const d = ls.get('dirty') || {};
-    for (const k of ['shows', 'films', 'games']) { const all = ls.get(k) || {}; d[k] = d[k] && typeof d[k] === 'object' ? d[k] : {}; for (const id in all) if (!d[k][id]) d[k][id] = 1; }
-    ls.set('dirty', d); ls.set('space', code); location.reload();
+    for (const k of ['shows', 'films', 'games']) { const all = ls.get(k) || {}; d[k] = d[k] && typeof d[k] === 'object' ? d[k] : {}; for (const id in d[k]) if (!all[id]) delete d[k][id]; for (const id in all) if (!d[k][id]) d[k][id] = { l: 1 }; } // ciò che era stato tolto prima di collegarsi non si toglie all'altro
+    ls.set('tomb', {}); ls.set('dirty', d); ls.set('space', code); location.reload();
   }
   function shareBox() {
     if (!sbOn) return [];

@@ -1,5 +1,5 @@
 .sc-two{display:flex;flex-direction:column;gap:6px;align-items:stretch}
-.sc-two .own{min-height:36px;padding:6px 10px;white-space:nowrap}
+.sc-two .own{min-height:42px;padding:6px 10px;white-space:nowrap}
 .sc-two .own:disabled{opacity:.5}
 .sc-tua{align-self:center}
 .sa-pick{position:relative;display:flex;justify-content:center;cursor:pointer}
@@ -9,7 +9,7 @@
 .sa-bggfoot{display:flex;justify-content:center;padding:18px 0 8px}
 .sa-bgg{display:inline-flex;align-self:flex-start;min-height:44px;align-items:center;border-radius:8px}
 .sa-bgg img{display:block;width:136px;height:auto}
-.sa-logo{cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.sa-logo{padding:8px 0;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .sa-logo:active{opacity:.6}
 .sa-logo.sa-spin{opacity:.45;transition:opacity .2s}
 .sa-code{-webkit-user-select:all;user-select:all;word-spacing:.2em}
@@ -20,6 +20,12 @@ body{padding-top:env(safe-area-inset-top)}
 .sc-cov{position:relative;overflow:hidden}
 .sc-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;z-index:3;background:var(--sunk)}
 /* scatole dei giochi: quasi sempre quadrate, si vedono intere */
+.sc-cov[data-art^="games:"]{aspect-ratio:1}
+.sc-cov.sm[data-art^="games:"]{width:64px}
 .sc-cov[data-art^="games:"] .sc-art{object-fit:contain}
+#sheet-body .sc-hero.mini .sc-cov.sm[data-art^="games:"]{width:112px}
+#sheet-body .sc-hero.mini .sc-cov[data-art^="games:"] .sc-cov-i{font-size:34px}
+/* iPhone ingrandisce la pagina quando si tocca un campo con testo sotto i 16px */
+input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea{font-size:16px!important}
 #sync[data-s="dati"]{cursor:pointer;min-height:44px;padding:0 12px;border:1.5px solid var(--edge,var(--line));border-radius:12px;background:var(--raised,var(--surface));color:var(--ink);font-weight:600;max-width:none}
 #sync[data-s="dati"]::before{display:none}

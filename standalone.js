@@ -343,6 +343,11 @@
     h('img', { src: 'https://cf.geekdo-images.com/HZy35cmzmmyV9BarSuk6ug__small/img/gbE7sulIurZE_Tx8EQJXnZSKI6w=/fit-in/200x150/filters:strip_icc()/pic7779581.png', alt: 'Powered by BGG', width: 136, height: 40, loading: 'lazy' }));
   function bggFoot() { const v = document.getElementById('view'); if (!v) return; const on = S.tab === 'giochi', el = v.parentNode.querySelector(':scope > .sa-bggfoot'); if (on && !el) v.after(h('div', { class: 'sa-bggfoot' }, bggLogo())); else if (!on && el) el.remove(); }
 
+  // app lasciata aperta oltre la mezzanotte: episodi usciti, "domani", "tra 3 giorni" si ricalcolano
+  let dayNow = day();
+  const newDay = () => { if (document.hidden) return; const d = day(); if (d === dayNow) return; dayNow = d; render(true); if (typeof sheet !== 'undefined' && sheet && sheet.type === 'show') renderSheet(); };
+  document.addEventListener('visibilitychange', newDay); addEventListener('focus', newDay); setInterval(newDay, 60000);
+
   // ---------- immagine propria nella scheda di un gioco ----------
   function repaintOwn(key) { document.querySelectorAll('.sc-cov[data-art="' + key + '"]').forEach(el => { const o = ownPic(key), old = el.querySelector('.sc-art'); if (o) paint(el, o, true); else if (old && old.dataset.own) { old.remove(); el.classList.remove('has-art'); want(el); } }); }
   function shrink(file) {

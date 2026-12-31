@@ -1,0 +1,63 @@
+/* guida: messaggio accanto a #view (uno solo alla volta), schede Novità e Installa */
+.gu-msg{width:calc(100% - 32px);max-width:688px;margin:6px auto 10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 0 var(--line);animation:gu-in var(--d3) var(--e-out)}
+.gu-next{animation:none}.gu-next>*{animation:gu-in var(--t-3) var(--e-out)}
+@keyframes gu-in{from{opacity:0;transform:translateY(-10px)}}
+/* novità e installazione solo nella schermata iniziale; mai insieme all'invito dell'anno */
+#main:not(:has(>#view[data-k="serie:vedere"]))>.gu-msg:not(.gu-agg){display:none}
+#main:has(>.gu-agg)>.an-inv,#main:has(>.gu-nov)>.an-inv{display:none}
+.gu-agg,.gu-nov.gu-msg,.gu-ins{display:flex;align-items:center}
+.gu-m{flex:1;min-width:0;min-height:60px;display:flex;align-items:center;gap:12px;padding:8px 4px 8px 12px;text-align:left;border-radius:14px}
+button.gu-m:active,.gu-x:active{background:var(--tint)}
+.gu-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.gu-t strong{font:800 17px/1.2 var(--display)}.gu-t>span{font-size:14px;line-height:1.3;color:var(--muted)}
+.gu-i{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--tint);color:var(--accent)}
+.gu-i svg{width:24px;height:24px}
+.gu-x{flex:none;width:44px;height:48px;font-size:22px;line-height:1;color:var(--muted);border-radius:50%}
+.gu-m .btn{flex:none}
+/* testo grande: il pulsante va a capo invece di coprire le parole */
+.gu-agg .gu-m{flex-wrap:wrap}.gu-agg .gu-t{flex:1 1 112px}
+@media (max-width:360px){.gu-agg .gu-i{display:none}}
+
+/* benvenuto */
+.gu-ben{padding:14px;display:flex;flex-direction:column;gap:10px}
+.gu-ben p{margin:0;line-height:1.4}
+.gu-wh{display:flex;align-items:center;gap:8px}
+.gu-wh h2{flex:1;min-width:0;margin:0;font:800 24px/1.1 var(--display);letter-spacing:-.01em;outline:none}
+.gu-skip,.gu-back{min-height:44px;min-width:44px;padding:0 8px;font-weight:600;font-size:14px;color:var(--muted);border-radius:10px;text-decoration:underline;text-underline-offset:3px}
+.gu-skip{margin:-8px -6px -8px 0}.gu-back{align-self:flex-start;margin:-4px 0 -6px -6px}
+.gu-way{--c:var(--accent);display:flex;align-items:center;gap:10px;min-height:60px;padding:10px 12px 10px 14px;text-align:left;border-radius:12px;border:1.5px solid var(--edge);background:var(--surface);transition:transform var(--t-1),background var(--t-1)}
+.gu-way.tv{--c:var(--tv)}.gu-way.film{--c:var(--film)}.gu-way.game{--c:var(--game)}.gu-way.imp{--c:var(--muted)}
+.gu-way:active{transform:scale(.98);background:var(--tint)}
+.gu-go{flex:none;color:var(--c)}.gu-go svg{display:block;width:22px;height:22px}
+/* le strade sono già qui sopra: il vuoto della prima schermata, che direbbe le stesse cose, sparisce */
+#main:has(>.gu-ben)>#view[data-k="serie:vedere"]{display:none}
+
+/* novità */
+ul.gu-nov,.gu-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.gu-nov li{display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:4px 12px;padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 0 var(--line)}
+.gu-nx{min-width:0}.gu-nx h3,.gu-sx h3,.gu-code h3{margin:0;font:800 18px/1.2 var(--display)}
+.gu-nx p,.gu-sx p{margin:3px 0 0;font-size:14px;line-height:1.4;color:var(--muted)}
+.gu-nov.in li{animation:gu-up var(--d3) var(--e-out) calc(120ms + var(--i)*60ms) backwards}
+@keyframes gu-up{from{opacity:0;transform:translateY(18px)}}
+@media (max-width:360px){.gu-nov li{grid-template-columns:40px 1fr}.gu-nov li .btn{grid-column:2;justify-self:start}}
+
+/* installazione */
+.gu-code{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:16px;background:var(--tint)}
+.gu-code p{margin:0;line-height:1.4}.gu-code .note{color:var(--ink)}.gu-code .sa-code{font-weight:700;overflow-wrap:anywhere}
+.gu-clip{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;font-size:16px}
+.gu-st{display:flex;align-items:center;gap:14px;padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 0 var(--line)}
+.gu-sx{flex:1;min-width:0}
+.gu-n{display:inline-grid;place-items:center;width:24px;height:24px;margin-right:8px;border-radius:50%;background:var(--ink);color:var(--bg);font:800 14px/1 var(--display);vertical-align:1px}
+/* il simbolo di Condividi, accanto al titolo del passo */
+.gu-gl{display:inline-block;width:20px;height:22px;margin-left:8px;vertical-align:-3px;color:var(--accent)}.gu-gl svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.gu-art{flex:none;width:84px}
+.gu-art svg{display:block;width:100%;height:auto;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.gu-art .p{fill:var(--bg);stroke:var(--ink);stroke-width:3}
+.gu-art .s{stroke:var(--edge);stroke-width:2.5}
+.gu-art .g{fill:var(--sunk);stroke:var(--edge);stroke-width:1.5}
+.gu-art .hl{stroke:var(--accent);stroke-width:4}.gu-art .hm{stroke-width:2.4}
+.gu-art .r{stroke:var(--accent);stroke-width:2.5;transform-box:fill-box;transform-origin:50% 50%;animation:gu-ring 1.8s var(--e-out) 3}
+@keyframes gu-ring{0%{transform:scale(.7);opacity:0}40%{opacity:1}100%{transform:none;opacity:1}}
+.gu-art .on{fill:var(--accent)}.gu-art .w{stroke:var(--on);stroke-width:2.5}
+.gu-art .ic{fill:#131A2B;stroke:var(--edge);stroke-width:1}.gu-art .icr{stroke:#EDF0F7;stroke-width:3}.gu-art .icd{fill:#FF6F54}
+@media (max-width:360px){.gu-art{width:68px}.gu-st{gap:10px;padding:10px}}

@@ -593,7 +593,7 @@
       if (busy) return; busy = true; logo.classList.add('sa-spin');
       try { const [r] = await timed('sw.js?t=' + Date.now(), { cache: 'no-store' }, 8000, x => x.text()); if (!r.ok) throw 0; }
       catch (e) { busy = false; logo.classList.remove('sa-spin'); toast('Sei senza rete: aggiornerò quando torna la connessione.'); return; }
-      try { if (window.caches) for (const k of await caches.keys()) if (k.startsWith('ripiano-')) await caches.delete(k); } catch (e) {}
+      // la copia salvata non si cancella qui: la toglie sw.js quando quella nuova è completa, così un guasto a metà non lascia l'app senza niente
       try { const r = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (r) await Promise.race([r.update(), new Promise(z => setTimeout(z, 4000))]); } catch (e) {}
       location.reload();
     };

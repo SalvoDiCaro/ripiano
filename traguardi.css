@@ -1,0 +1,111 @@
+/* traguardi: medaglie dentro "I tuoi numeri". Tutto con prefisso tr-; si animano solo transform e opacity */
+.tr-tabs .chip{padding:0 12px}
+.tr-chip{position:relative}
+.tr-dot{position:absolute;top:5px;right:7px;width:8px;height:8px;border-radius:50%;background:var(--tv)}
+.tr .s-tv,.tr-av .s-tv{--c:var(--tv)}.tr .s-film,.tr-av .s-film{--c:var(--film)}.tr .s-game,.tr-av .s-game{--c:var(--game)}.tr .s-mix,.tr-av .s-mix{--c:#3FA98F}
+
+/* medaglia */
+.tr-m{display:block;width:76px;height:auto;overflow:visible;flex:none}
+.tr-m .n1{fill:var(--c,var(--tv));fill:color-mix(in srgb,var(--c,var(--tv)) 72%,#000)}
+.tr-m .n2{fill:var(--c,var(--tv))}
+.tr-m .nr{fill:none;stroke:#fff;stroke-width:2.2;opacity:.75}
+.tr-m .nr.w{stroke-width:6}
+.tr-m.s-mix .n1{fill:var(--film);fill:color-mix(in srgb,var(--film) 88%,#000)}.tr-m.s-mix .n2{fill:var(--game)}.tr-m.s-mix .nr{stroke:var(--tv);stroke-width:7;opacity:1}
+.tr-m .b{stroke:#0003;stroke-width:1}
+.tr-m .g path{fill:none;stroke:var(--mi);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.tr-m .g .p{stroke-width:2.7}.tr-m .g .f{fill:var(--mi);stroke:none}
+.tr-m .g.lu path{stroke:#fff;opacity:.55}.tr-m .g.lu .f{fill:#fff}
+.tr-m .in{stroke:var(--mi);stroke-width:.9;stroke-opacity:.45}
+.tr-m .st{fill:#fff;stroke:var(--mi);stroke-width:1.6;stroke-linejoin:round}
+.tr-m .sh{transform:translateX(0)}
+.tr-m.k-br{--mi:#4A220B}.tr-m.k-br .b{fill:url(#tr-br)}.tr-m.k-br .in{fill:url(#tr-br2)}
+.tr-m.k-ar{--mi:#28344A}.tr-m.k-ar .b{fill:url(#tr-ar)}.tr-m.k-ar .in{fill:url(#tr-ar2)}
+.tr-m.k-or{--mi:#573800}.tr-m.k-or .b{fill:url(#tr-or)}.tr-m.k-or .in{fill:url(#tr-or2)}
+.tr-m.k-sp{--mi:#05342A}.tr-m.k-sp .b{fill:url(#tr-sp)}.tr-m.k-sp .in{fill:url(#tr-sp2)}
+.tr-m.k-no .n1,.tr-m.k-no .n2{fill:var(--sunk);stroke:var(--line);stroke-width:1}
+.tr-m.k-no .nr{display:none}
+.tr-m.k-no .b{fill:var(--surface);stroke:var(--edge);stroke-width:1.6;stroke-dasharray:4 4}
+.tr-m.k-no .in{fill:var(--sunk);stroke:none}
+.tr-m.k-no .g path{stroke:var(--muted);opacity:.8}.tr-m.k-no .g .f{fill:var(--muted);stroke:none}
+
+/* riepilogo in cima */
+.tr-cnt{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tr-cnt li{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:6px;min-width:0}
+.tr-cnt .tr-m{width:30px}
+.tr-cnt b{font:800 22px/1 var(--display)}
+.tr-cnt li>span{grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted);margin-top:3px}
+.tr-cnt .zero .tr-m{opacity:.4}
+.tr-near{gap:4px}
+.tr-near button{display:flex;align-items:center;gap:12px;min-height:60px;text-align:left;width:100%;border-radius:12px}
+.tr-near .tr-m{width:46px}
+.tr-near .tr-x{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.tr-near b{font:700 16px/1.2 var(--display);overflow-wrap:anywhere}
+.tr-near small{font-size:13px;color:var(--muted)}
+
+/* griglia: il dettaglio occupa la riga sotto la medaglia toccata, le altre risalgono a riempire i posti */
+.tr-s{margin:8px 0 -4px;display:flex;align-items:center;gap:8px;font:800 20px/1.1 var(--display)}
+.tr-s::before{content:"";width:14px;height:4px;border-radius:2px;background:var(--c)}
+.tr-s span{margin-left:auto;font:600 13px var(--body);color:var(--muted)}
+.tr-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));grid-auto-flow:row dense;gap:8px}
+.tr-b{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:10px 6px 12px;border-radius:16px;background:var(--surface);border:1px solid var(--line);box-shadow:0 2px 0 var(--line);text-align:center;transition:transform var(--t-1) var(--e-out)}
+.tr-b{scroll-margin-top:12px}
+.tr-b:active{transform:scale(.96)}
+.tr-b.on{border-color:var(--c);box-shadow:0 0 0 1px var(--c)}
+.tr-b.k-no{background:transparent;box-shadow:none}
+.tr-b .n{font:700 14px/1.18 var(--display);margin-top:3px;overflow-wrap:break-word;max-width:100%;text-wrap:balance}
+.tr-b .l{font-size:12px;line-height:1.25;font-weight:600;color:var(--muted)}
+.tr-b .tr-pg{margin-top:auto;width:calc(100% - 12px)}
+.tr-pg{display:block;height:5px;border-radius:3px;background:var(--sunk);overflow:hidden}
+.tr-pg i{display:block;height:100%;border-radius:3px;background:var(--c);transform-origin:0 50%}
+.tr-nu{position:absolute;top:6px;right:6px;padding:2px 7px;border-radius:99px;background:var(--ink);color:var(--bg);font-size:11px;line-height:1.3;font-weight:700}
+
+.tr-det{grid-column:1/-1;background:var(--surface);background:color-mix(in srgb,var(--c) 9%,var(--surface));border:1px solid var(--c);border:1px solid color-mix(in srgb,var(--c) 45%,var(--line));border-radius:18px;padding:16px 14px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.tr-dh{display:flex;align-items:center;gap:14px}
+.tr-dh>div{flex:1;min-width:0}
+.tr-dh .tr-m{width:104px}
+.tr-dh h4{margin:2px 0 4px;font:800 22px/1.1 var(--display);overflow-wrap:break-word}
+.tr-k{margin:0;font-size:13px;font-weight:700;color:var(--muted)}
+.tr-c,.tr-q{margin:0;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.tr-lv{list-style:none;margin:0;padding:12px 0 0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tr-lv li{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;font-size:13px;line-height:1.25;min-width:0}
+.tr-lv .tr-m{width:44px;margin-bottom:4px}
+.tr-lv small{font-size:12px;color:var(--muted)}
+.tr-h{list-style:none;margin:0;padding:0}
+.tr-h li{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.3}
+.tr-h span{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}
+.tr-h small,.tr-h .piu{flex:none;font-size:13px;color:var(--muted)}
+
+/* ingresso delle medaglie con il riflesso, dettaglio che si apre */
+.tr-e{animation:tr-su 420ms var(--e-spring) var(--d,0ms) backwards}
+.tr-e .sh{animation:tr-luce 900ms var(--e-std) calc(var(--d,0ms) + 340ms) both}
+.tr-in{animation:tr-apre 320ms var(--e-out) var(--d,0ms) backwards}
+.tr-m.gira .sh{animation:tr-luce2 4.2s var(--e-std) 500ms infinite}
+@keyframes tr-su{from{opacity:0;transform:translateY(14px) scale(.86)}}
+@keyframes tr-apre{from{opacity:0;transform:translateY(-10px)}}
+@keyframes tr-luce{to{transform:translateX(150px)}}
+@keyframes tr-luce2{0%{transform:translateX(0)}26%,100%{transform:translateX(150px)}}
+
+/* cartellino dello sblocco */
+.tr-av{position:fixed;z-index:29;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));display:flex;justify-content:center;pointer-events:none}
+.tr-av>button{pointer-events:auto;display:flex;align-items:center;gap:14px;width:100%;max-width:420px;min-height:112px;padding:12px 18px 12px 14px;text-align:left;border-radius:22px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 3px 0 var(--c),0 16px 44px var(--shadow-deep);animation:tr-cala 560ms var(--e-soft) both}
+.tr-am{position:relative;flex:none;display:flex}
+.tr-am .tr-m{width:78px;animation:tr-gira 900ms var(--e-out) 160ms both}
+.tr-am .sh{animation:tr-luce 1000ms var(--e-std) 1050ms both}
+.tr-av.piu .tr-m{width:58px}.tr-av.piu .tr-m+.tr-m{margin-left:-24px}
+.tr-av.piu .tr-m:nth-of-type(2){animation-delay:260ms}.tr-av.piu .tr-m:nth-of-type(3){animation-delay:360ms}
+.tr-am i{position:absolute;left:50%;top:60%;width:6px;height:6px;margin:-3px;border-radius:1px;background:var(--c);opacity:0;animation:tr-scint 760ms var(--e-out) calc(820ms + var(--i)*50ms) both}
+.tr-am i:nth-child(3n){border-radius:50%;background:var(--warn)}
+.tr-at{position:relative;z-index:1;flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;animation:tr-testo 380ms var(--e-out) 300ms both}
+.tr-at small{font-size:13px;font-weight:700;color:var(--muted)}
+.tr-at b{font:800 21px/1.12 var(--display);overflow-wrap:break-word}
+.tr-at>span{font-size:14px;line-height:1.3}
+.tr-av.fuori>button{animation:tr-via 200ms var(--e-in) both}
+.tr-av.fermo i{display:none}
+@keyframes tr-cala{from{opacity:0;transform:translateY(-130%)}}
+@keyframes tr-via{to{opacity:0;transform:translateY(-60%)}}
+@keyframes tr-gira{from{transform:perspective(500px) rotateY(-200deg) scale(.5)}}
+@keyframes tr-testo{from{opacity:0;transform:translateX(12px)}}
+@keyframes tr-scint{0%{opacity:1;transform:rotate(var(--a)) translateY(-22px) scale(.4)}60%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateY(-56px) scale(.9)}}
+@media (orientation:landscape) and (max-height:480px){.tr-av>button{min-height:88px}.tr-am .tr-m{width:56px}}
+/* annuncio per i lettori di schermo */
+.tr-voce{position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}

@@ -325,10 +325,15 @@
     if (kind === 'games') { askGame(id, key, el.dataset.t || ''); return; }
     if (isImdb(id)) { if (kind === 'series') askTv(id, key); else askImdb(id, key); }
   }
-  const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); want(e.target); } }, { rootMargin: '300px' }) : null;
+  // Si osserva la card (il contenuto delle card fuori vista non viene disegnato e non si può osservare), con un anticipo di circa una schermata:
+  // scorrendo in fretta le immagini sono già pronte e nessuna resta indietro.
+  const seenBy = es => { for (const e of es) if (e.isIntersecting) { e.target.__io.unobserve(e.target); if (e.target.matches('.sc-cov')) want(e.target); else e.target.querySelectorAll('.sc-cov[data-art]').forEach(want); } };
+  const hasIO = 'IntersectionObserver' in window, MAIN = document.getElementById('main');
+  const io = hasIO ? new IntersectionObserver(seenBy, { rootMargin: '300px' }) : null, ioM = hasIO && MAIN ? new IntersectionObserver(seenBy, { root: MAIN, rootMargin: '700px 0px' }) : null;
+  const watchEl = el => { const card = ioM && MAIN.contains(el) ? el.closest('.card') || el : null, t = card || el; t.__io = card ? ioM : io; t.__io.observe(t); };
   function scan(root) {
     const list = root.matches && root.matches('.sc-cov[data-art]') ? [root] : root.querySelectorAll ? root.querySelectorAll('.sc-cov[data-art]') : [];
-    for (const el of list) { const o = ownPic(el.dataset.art); if (o) { paint(el, o, true); continue; } const u = ART[el.dataset.art]; if (u) paint(el, u); else if (io) io.observe(el); else want(el); }
+    for (const el of list) { const o = ownPic(el.dataset.art); if (o) { paint(el, o, true); continue; } const u = ART[el.dataset.art]; if (u) paint(el, u); else if (io) watchEl(el); else want(el); }
   }
   new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) scan(n); }).observe(document.body, { childList: true, subtree: true });
   scan(document.body);
@@ -537,24 +542,27 @@
     if (autoOn || document.hidden || navigator.onLine === false || typeof refreshShow !== 'function' || refreshing) return;
     if (SPACE && sbOn && !cloud.ready.shows) return; // prima i dati dello scaffale
     autoOn = true;
-    const seen = ls.get('autoref') || {}, now = Date.now(), news = []; let chg = false;
+    const seen = ls.get('autoref') || {}, now = Date.now(), news = []; let chg = false, real = 0; // real: serie importate che ora hanno date ed episodi veri
     try {
       for (const id in seen) if (!S.shows[id]) delete seen[id];
-      for (const s of Object.values(S.shows).filter(x => x.status !== 'ended' && !x.manual && x.hold !== 'stop' && now - (seen[x.id] || 0) > 432e5)) {
+      for (const s of Object.values(S.shows).filter(x => (x.est || (x.status !== 'ended' && !x.manual && x.hold !== 'stop')) && now - (seen[x.id] || 0) > 432e5).sort((a, b) => (b.last || 0) - (a.last || 0))) {
         if (document.hidden || refreshing) break;
-        const before = summary(s).total;
-        try { const ch = await refreshShow(s, undefined, true); seen[s.id] = Date.now(); if (ch) chg = true; const c = S.shows[s.id]; if (ch && c && summary(c).total > before) news.push(c.title); }
+        const before = summary(s).total, est = !!s.est;
+        try { const ch = await refreshShow(s, undefined, true); seen[s.id] = Date.now(); if (ch) chg = true; const c = S.shows[s.id]; if (est && ch) real++; else if (ch && c && summary(c).total > before) news.push(c.title); }
         catch (e) { if (e && (e.code === 'net' || e.code === 'rate_limited')) break; seen[s.id] = Date.now(); }
         ls.set('autoref', seen);
-        await new Promise(r => setTimeout(r, 700));
+        if (real && real % 15 === 0) render(true);
+        await new Promise(r => setTimeout(r, est ? 1100 : 700));
       }
     } catch (e) {}
     autoOn = false;
     if (chg) render(true);
+    if (real && !news.length) toast('Date ed episodi veri per ' + (real === 1 ? '1 serie importata' : real + ' serie importate'));
     if (news.length) { toast('Nuovi episodi annunciati: ' + news.slice(0, 3).join(', ') + (news.length > 3 ? ' e altre ' + (news.length - 3) : '')); }
   }
   setTimeout(() => { if (!SPACE) dedupe(); }, 1500);
   setTimeout(autoRefresh, 6000);
+  setInterval(() => { if (Object.values(S.shows).some(x => x.est)) autoRefresh(); }, 60000); // dopo un'importazione, senza dover riaprire
   document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(autoRefresh, 3000); });
 
   window.Standalone = { lookup, full, version: 1 };

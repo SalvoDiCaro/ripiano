@@ -1303,7 +1303,7 @@ async function refreshShow(show, signal, quiet) {
   if (!['running', 'ended', 'upcoming'].includes(raw.status) && cur.status) { n.status = cur.status; markTba(n.seasons, n.status); }
   // confronto senza badare all'ordine delle chiavi, che il database condiviso può cambiare
   const canon = x => JSON.stringify(x, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, q) => { o[q] = v[q]; return o; }, {}) : v);
-  if (quiet && canon(cur.seasons) === canon(n.seasons) && cur.status === n.status) return false;
+  if (quiet && !cur.est && canon(cur.seasons) === canon(n.seasons) && cur.status === n.status) return false;
   Object.assign(cur, n, { title: cur.title, updated: Date.now(), manual: false, est: false }); save('shows', cur.id); return true; // [extra] est:false: i dati non sono più stimati
 }
 async function refreshAll() {

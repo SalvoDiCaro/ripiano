@@ -17,7 +17,7 @@
   const yr = v => { const m = /(?:^|[^\d])((?:18|19|20)\d{2})(?!\d)/.exec(String(v == null ? '' : v)); return m ? Number(m[1]) : null; };
   const tt = v => { const m = /tt0*(\d{1,9})/i.exec(String(v == null ? '' : v)); return m ? 'tt' + m[1].padStart(7, '0') : ''; };
   const yes = v => /^(1|true|yes|y|si|sì|x)$/i.test(String(v == null ? '' : v).trim());
-  const clampRate = x => Number.isFinite(x) && x > 0 ? Math.min(10, Math.max(1, Math.round(x))) : null;
+  const clampRate = x => Number.isFinite(x) && x > 0 ? Math.min(10, Math.max(1, Math.round(x * 2) / 2)) : null; // anche i mezzi punti (7,5 su BoardGameGeek)
   // Date in qualsiasi forma: ISO, secondi, millisecondi o microsecondi Unix. 0 se non plausibile.
   function toMs(v) {
     if (v == null || v === '') return 0;
@@ -248,7 +248,7 @@
     if (list) { ask = 'imdb:' + file; R.asks.set(ask, { file, type: 'imdb', def: 'wish' }); }
     t.rows.forEach((row, i) => {
       const id = tt(t.val(row, 'const')); if (!id) { bump(R, 'noId'); return; }
-      const rate = clampRate(int(t.val(row, 'yourrating', 'yourating', 'rating')));
+      const rate = clampRate(flt(t.val(row, 'yourrating', 'yourating', 'rating')));
       R.items.push({ k: 'films', src: 'imdb', file, imdb: id, anyKind: true, title: T(t.val(row, 'title', 'originaltitle')), year: yr(t.val(row, 'year')), type: t.val(row, 'titletype'), own: !list || rate != null, wish: false, rate, prio: 2, at: i, ask: list && rate == null ? ask : null });
     });
     return 'IMDb, ' + (list ? 'lista' : 'voti');
@@ -260,7 +260,7 @@
       const own = yes(t.val(row, 'own')), wish = yes(t.val(row, 'wishlist')) || yes(t.val(row, 'wanttobuy')) || yes(t.val(row, 'preordered')), rate = clampRate(flt(t.val(row, 'rating', 'userrating')));
       const title = T(t.val(row, 'objectname', 'originalname'));
       if (!own && !wish && rate == null) { bump(R, 'noState'); R.noState = R.noState || []; if (R.noState.length < 500) R.noState.push({ tab: 'giochi', title, year: yr(t.val(row, 'yearpublished')), why: 'riga senza stato utile' }); return; }
-      R.items.push({ k: 'games', src: 'bgg', file, bgg: String(id), title, year: yr(t.val(row, 'yearpublished')), own, wish: wish && !own, rate, prio: 2, at: i });
+      R.items.push({ k: 'games', src: 'bgg', file, bgg: String(id), title, year: yr(t.val(row, 'yearpublished')), own, wish: wish && !own, rate, plays: Math.max(0, Math.min(1e6, int(t.val(row, 'numplays')) || 0)), prio: 2, at: i });
     });
     return 'BoardGameGeek, collezione';
   }
@@ -545,7 +545,8 @@
         else { P.films.amb++; continue; }
       }
       P[kind].matched++;
-      let a = agg[kind].get(id); if (!a) agg[kind].set(id, a = { id, name, year, own: false, wish: false, rate: null, rp: -1, ra: -1, off });
+      let a = agg[kind].get(id); if (!a) agg[kind].set(id, a = { id, name, year, own: false, wish: false, rate: null, rp: -1, ra: -1, off, plays: 0 });
+      if (it.plays > a.plays) a.plays = it.plays;
       a.own = a.own || !!own; a.wish = a.wish || !!wish;
       if (it.rate != null && (it.prio > a.rp || (it.prio === a.rp && (it.at || 0) >= a.ra))) { a.rate = it.rate; a.rp = it.prio; a.ra = it.at || 0; }
     }
@@ -556,9 +557,11 @@
       const diff = !!old && old.rate != null && a.rate != null && old.rate !== a.rate; if (diff) G.rdiff++;
       const rate = old && old.rate != null ? (diff && o.useRates ? a.rate : old.rate) : a.rate;
       if (!own && !wish && rate == null) continue;
-      if (old && !!old.own === own && !!old.wish === wish && (old.rate == null ? null : old.rate) === rate) { G.same++; continue; }
+      // partite di BGG: è un totale senza date. Si aggiunge solo quanto manca, così importare due volte non le raddoppia
+      const px = old && Number(old.playsX) || 0, more = kind === 'games' ? Math.max(0, a.plays - (old && Array.isArray(old.plays) ? old.plays.length : 0) - px) : 0;
+      if (old && !!old.own === own && !!old.wish === wish && (old.rate == null ? null : old.rate) === rate && !more) { G.same++; continue; }
       if (a.off) G.off++;
-      const doc = Object.assign({ id: a.id, name: T(a.name), year: a.year || null }, old, { own, wish, rate });
+      const doc = Object.assign({ id: a.id, name: T(a.name), year: a.year || null }, old, { own, wish, rate }, more ? { playsX: px + more } : null);
       G.docs.set(a.id, { before: old, doc }); if (old) G.upd++; else G.nw++;
     }
     // serie
@@ -883,7 +886,7 @@
     if (R.partial) body.append(h('p', { class: 'note imp-warn' }, 'Non sono arrivati i titoli nelle altre lingue: l\'abbinamento ha usato solo titolo principale e titolo italiano. Per un risultato migliore ricarica la pagina e riprova.'));
     if (R.noLoose) body.append(h('p', { class: 'note' }, 'I titoli senza corrispondenza esatta sono molti: per ' + num(R.noLoose) + ' non ho cercato titoli simili. Li trovi tra i non abbinati.'));
     if (W.guessed) body.append(h('p', { class: 'note' }, 'Per ' + pl(W.guessed, 'serie', 'serie') + ' il file riporta solo l\'ultimo episodio visto: l\'avanzamento è dedotto da quello.'));
-    if (W.nw) body.append(h('p', { class: 'note' }, 'Le serie nuove arrivano con un numero di episodi per stagione stimato. Dalla scheda di ogni serie puoi chiedere i dati veri con Aggiorna i dati.'));
+    if (W.nw) body.append(h('p', { class: 'note' }, 'Le serie nuove arrivano con un numero di episodi per stagione stimato. Quelli veri si scaricano da soli nei minuti successivi, finché l\'app è aperta.'));
     // domande del formato
     let qi = 0;
     for (const [k, a] of R.asks) {
@@ -922,7 +925,7 @@
     trakt: 'Visioni ripetute, date, voti di serie ed episodi, collezione, liste personali e commenti restano fuori.',
     letterboxd: 'Recensioni, tag, date e numero di visioni, «mi piace» e liste restano fuori.',
     imdb: 'Voti a serie ed episodi, descrizioni, ordine della lista e date restano fuori.',
-    bgg: 'Partite giocate, decimali del voto, commenti, scambi, versioni e posseduti in passato restano fuori.',
+    bgg: 'Le date delle partite (il totale viene importato), commenti, scambi, versioni e posseduti in passato restano fuori.',
     film: 'Vengono letti solo titolo, anno, id IMDb e voto.'
   };
   function step3(body) {
@@ -977,7 +980,7 @@
   new MutationObserver(() => { const b = $('sheet-body'); if (b && !on()) b.classList.remove('imp'); }).observe($('sheet-body'), { childList: true });
 
   // Scheda di una serie importata: gli episodi per stagione sono una stima finché non si aggiornano i dati.
-  HOOKS.show.push((body, show) => { if (isEst(show)) body.append(h('p', { class: 'note imp-est' }, 'Importata da un\'altra app. Il numero di episodi per stagione è una stima: tocca Aggiorna i dati per quello vero. Il punto in cui sei arrivato è esatto.')); });
+  HOOKS.show.push((body, show) => { if (isEst(show)) body.append(h('p', { class: 'note imp-est' }, 'Importata da un\'altra app. Il numero di episodi per stagione è una stima: quello vero arriva da solo a breve, o subito con Aggiorna i dati. Il punto in cui sei arrivato è esatto.')); });
 
   // Solo per le prove automatiche: esiste se la pagina è stata aperta con il segnale di prova, mai nell'uso normale.
   if (window.__ripianoProve === true) window.__importa = { parseCsv, tableOf, skeleton, sepOf, state: IM };

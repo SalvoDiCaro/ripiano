@@ -397,7 +397,6 @@
         note('I traguardi di sempre contano tutto quello che hai segnato, anche visto prima di usare Ripiano.')] : null));
     const P = st.yrs.get(y - 1), pv = P && P.films + P.eps + P.plays >= 5;
     if (pv && R.dated) { const df = (a, b, one, many) => a === b ? '' : pl(Math.abs(a - b), one, many) + (a > b ? ' in più' : ' in meno'); const parts = [df(R.films, P.films, 'film', 'film'), df(R.eps, P.eps, 'episodio', 'episodi'), df(R.plays, P.plays, 'partita', 'partite')].filter(Boolean); if (parts.length) root.append(card('Rispetto al ' + (y - 1), say(cap(list(parts)) + '.'))); }
-    root.append(note('Per conservarlo fai uno screenshot.'));
   }
 
   // ---------- sheet ----------

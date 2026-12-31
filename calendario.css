@@ -1,0 +1,109 @@
+/* Ripiano: calendario delle uscite. Si animano solo transform e opacity. */
+.cal-head{display:flex;gap:8px;align-items:center}
+.cal-tog{position:relative;flex:1;min-width:0;display:flex;background:var(--sunk);border-radius:12px;padding:3px}
+.cal-tog button{position:relative;flex:1 1 0;min-width:0;min-height:44px;border-radius:9px;font-weight:600;font-size:14px;color:var(--muted)}
+.cal-tog button[aria-pressed="true"]{color:var(--ink)}
+.cal-tog button:focus-visible{outline-offset:-3px}
+.cal-pill{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:9px;background:var(--raised);box-shadow:0 1px 2px var(--shadow),0 0 0 1px var(--line)}
+.cal-tog[data-m="calendario"] .cal-pill{transform:translateX(100%)}
+.cal-ico{flex:none;width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--ink);transition:transform var(--t-1) var(--e-out)}
+.cal-head .cal-ico{background:var(--surface);border:1.5px solid var(--edge)}
+.cal-ico svg,.cal-exp svg,[data-k="calgo"]>svg,[data-k="calone"]>svg{flex:none;width:22px;height:22px}
+.cal-ico:active{transform:scale(.92);background:var(--tint)}
+.cal-ico:disabled{opacity:.3;cursor:default;transform:none;background:none}
+
+/* ----- Prossima uscita ----- */
+.cal-hero{--h:12;position:relative;overflow:hidden;border-radius:18px;background:var(--surface);border:1px solid var(--line);box-shadow:0 2px 0 var(--line);isolation:isolate}
+.cal-hero::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(130% 150% at 100% 0,hsl(var(--h) 80% 55% / .24),transparent 62%),linear-gradient(90deg,var(--tint),transparent 60%)}
+.cal-hero-main{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px}
+.cal-hero-main:active .cal-hero-t{color:var(--accent)}
+.cal-hero-main:focus-visible,.cal-hero-more:focus-visible{outline-offset:-4px;border-radius:18px}
+.cal-hero-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.cal-eye{font:700 12px/1.2 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.cal-hero-t{font:800 20px/1.12 var(--display);letter-spacing:-.01em;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.cal-hero-m{font-size:13px;line-height:1.35;color:var(--muted)}
+.cal-hero-m strong{color:var(--ink);font-weight:600}
+.cal-hero-more{display:block;width:100%;min-height:44px;padding:8px 14px;text-align:left;font-size:13px;line-height:1.3;color:var(--muted);border-top:1px solid var(--line);overflow-wrap:anywhere}
+.cal-hero-more span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.cal-hero-more strong{color:var(--ink)}
+.cal-tile{position:relative;flex:none;display:flex;width:74px;min-height:84px}
+.cal-leaf{position:absolute;inset:0;padding-bottom:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:18px;border-radius:12px;overflow:hidden;background:var(--raised);border:1px solid var(--line);box-shadow:0 1px 3px var(--shadow)}
+.cal-leaf.base{position:relative;inset:auto;flex:1;min-width:0} /* col testo ingrandito il foglio cresce */
+.cal-leaf-top{position:absolute;inset:0 0 auto;height:17px;background:radial-gradient(circle at 26% 50%,var(--raised) 0 2.5px,transparent 3px),radial-gradient(circle at 74% 50%,var(--raised) 0 2.5px,transparent 3px),var(--accent)}
+.cal-leaf b{font:800 35px/1 var(--display);letter-spacing:-.03em}
+.cal-leaf b.sm{font-size:28px}.cal-leaf b.xs{font-size:20px}.cal-leaf b.w{font-size:25px;color:var(--accent)}
+.cal-leaf small{font:600 12px/1.2 var(--body);color:var(--muted);margin-top:2px}
+/* i fogli dei giorni in più si staccano uno dopo l'altro e cadono; sotto resta il numero giusto, che si assesta */
+.cal-leaf.tear{z-index:1;transform-origin:50% 0;animation:cal-tear 620ms cubic-bezier(.45,.05,.75,.6) var(--d,0ms) both}
+@keyframes cal-tear{0%{transform:none;opacity:1}28%{transform:perspective(300px) rotateX(-24deg) rotate(calc(var(--z)*3deg));opacity:1}100%{transform:perspective(300px) translate(calc(var(--z)*34px),96px) rotateX(-52deg) rotate(calc(var(--z)*32deg));opacity:0}}
+.cal-tile.run .base b{animation:cal-land 460ms var(--e-spring) var(--d,0ms) backwards}
+@keyframes cal-land{from{transform:scale(1.3)}}
+/* giorno di uscita: due onde intorno al foglio */
+.cal-hero.now .cal-tile::after{content:"";position:absolute;inset:0;border-radius:12px;border:2px solid var(--accent);opacity:0;pointer-events:none}
+.cal-hero.now .cal-tile.run::after{animation:fx-ring 900ms var(--e-out) var(--d,0ms) 2}
+
+/* ----- Mese ----- */
+.cal-box{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 0 var(--line);overflow:hidden}
+.cal-bar{display:flex;align-items:center;gap:4px;padding:2px}
+.cal-mid{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 10px}
+.cal-mt{margin:0;font:800 19px/1.2 var(--display);letter-spacing:-.01em;text-align:center}
+.cal-mt::first-letter{text-transform:uppercase}
+.cal-back{min-height:44px;min-width:48px;padding:0 6px;font-size:14px;font-weight:700;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.cal-w,.cal-pane{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.cal-w span{text-align:center;font:600 12px/1 var(--body);color:var(--muted);padding:2px 0 6px}
+.cal-vp{position:relative;overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.cal-track{position:relative}
+.cal-pane{width:100%;padding-bottom:4px}
+.cal-pane.side{position:absolute;top:0;left:0}
+.cal-d{position:relative;min-height:62px;display:flex;flex-direction:column;align-items:center;gap:1px;padding-top:2px;border-radius:10px;-webkit-touch-callout:none}
+.cal-n{flex:none;min-width:22px;padding:0 3px;border-radius:99px;font:600 13px/1.7 var(--body);text-align:center}
+.cal-d.has .cal-n{font-weight:800}
+.cal-d.out .cal-n{color:var(--muted);font-weight:500}
+.cal-d.out .cal-cs{opacity:.45}
+.cal-d:disabled{cursor:default}
+.cal-d.today .cal-n{background:var(--accent);color:var(--on)!important;font-weight:800!important}
+.cal-d[aria-pressed="true"]{background:var(--tint);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.cal-d:focus-visible{outline-offset:-3px}
+.cal-d:active .cal-cs{transform:scale(.92)}
+.cal-cs{position:relative;display:flex;justify-content:center;height:33px;transition:transform var(--t-1) var(--e-out)}
+.cal-cs .sc-cov.sm{width:22px;height:33px;border-radius:4px;box-shadow:0 0 0 1px var(--surface)}
+.cal-cs .sc-cov-i{font-size:11px}
+.cal-cs .sc-cov-y{display:none}
+.cal-cs.c2 .sc-cov+.sc-cov{margin-left:-9px}
+.cal-d.seen .cal-cs .sc-cov{opacity:.5}
+.cal-dot{width:8px;height:8px;margin:12px 1px;border-radius:50%;background:var(--accent)}
+.cal-cs em{position:absolute;z-index:4;right:-7px;bottom:-1px;min-width:17px;padding:0 4px;border-radius:99px;background:var(--ink);color:var(--bg);font:800 11px/1.55 var(--body);text-align:center;font-style:normal;box-shadow:0 0 0 1.5px var(--surface)}
+/* ultima colonna: il conteggio resta dentro il bordo */
+.cal-d:nth-child(7n) .cal-cs em{right:-3px}
+/* le locandine si posano sul mese, in ordine di giorno */
+.cal-pane.pop .cal-cs{animation:cal-drop 360ms var(--e-soft) calc(var(--k)*11ms + 90ms) backwards}
+@keyframes cal-drop{from{opacity:0;transform:translateY(-12px) scale(.7) rotate(-8deg)}}
+.cal-panel{display:flex;flex-direction:column;gap:14px;align-items:stretch}
+.cal-panel .btn{align-self:flex-start}
+.cal-dt{line-height:1.2!important}
+.cal-more{min-height:44px;text-align:left;font-size:14px;font-weight:600;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+
+/* ----- Scelta delle serie da portare nel calendario ----- */
+.cal-pick{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 0 var(--line);overflow:hidden}
+.cal-row{display:flex;align-items:center;gap:12px;min-height:56px;padding:9px 14px;cursor:pointer}
+.cal-row+.cal-row{border-top:1px solid var(--line)}
+.cal-row input{flex:none;width:24px;height:24px;margin:0}
+.cal-row span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.cal-row b{font:700 16px/1.2 var(--display);overflow-wrap:anywhere}
+.cal-row small{font-size:13px;line-height:1.3;color:var(--muted)}
+
+/* di traverso e su tablet: mese a sinistra, uscite del giorno a destra, sempre in vista mentre si scorre il mese */
+.cal-duo{display:flex;flex-direction:column;gap:14px}
+@media (min-width:640px){
+  .cal-duo{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}
+  .cal-panel{position:sticky;top:4px}
+}
+/* schermi stretti: il mese arriva ai bordi, così ogni giorno resta largo almeno 44px */
+@media (max-width:350px){
+  .cal-box{margin:0 -16px;border-left:0;border-right:0;border-radius:0}
+  .cal-hero-main{gap:10px;padding:12px}
+  .cal-hero-main .sc-cov.sm{width:44px}
+  .cal-tile{width:64px;min-height:76px}.cal-leaf b{font-size:30px}.cal-leaf b.sm{font-size:24px}.cal-leaf b.w{font-size:21px}
+  .cal-hero-t{font-size:18px}
+}
+@media (prefers-reduced-motion:reduce){.cal-leaf.tear{display:none}}

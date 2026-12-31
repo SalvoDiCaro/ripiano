@@ -15,6 +15,7 @@
 .sa-code{-webkit-user-select:all;user-select:all;word-spacing:.2em}
 /* versione indipendente: immagini vere sulle copertine, area sicura, pulsante della copia dei dati */
 body{padding-top:env(safe-area-inset-top)}
+html,body{overscroll-behavior-x:none}
 /* il timbro del voto entra da fuori: non deve far scorrere la pagina di lato */
 #main,#sheet-body,.sheet-body{overflow-x:clip}
 .sc-cov{position:relative;overflow:hidden}

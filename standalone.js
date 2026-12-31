@@ -602,6 +602,8 @@
   }
   if (SPACE && sbOn && typeof initCloud === 'function') initCloud({ db: makeDb(SPACE), uid: 's' });
   { const v = document.getElementById('view'); if (v) new MutationObserver(bggFoot).observe(v, { childList: true, attributes: true }); }
+  // un titolo lunghissimo in cima alla scheda non deve occupare mezzo schermo
+  { const t = document.getElementById('sheet-title'); if (t) new MutationObserver(() => t.classList.toggle('lungo', t.textContent.length > 38)).observe(t, { childList: true, characterData: true, subtree: true }); }
   if (typeof render === 'function') render(true);
   bggFoot();
 })();

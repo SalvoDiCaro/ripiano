@@ -87,7 +87,7 @@ function fxShowDiff(show, before, sm0) {
   done.forEach(n => fxMark('season:' + id + ':' + n, { delay: tail + 80 }, 500));
   if (!lastOn) return;
   const sm = summary(show), end = sm.total && sm.seen === sm.total && sm0.seen < sm0.total, par = !sm.todo.length && sm0.todo.length;
-  if (end || done.length || par) setTimeout(() => confetti(end && show.status === 'ended'), tail + 140);
+  if (end || done.length || par) setTimeout(() => confetti(isDone(show, sm)), tail + 140);
   fxBuzz(end ? [12, 60, 24] : 8);
 }
 function fxItemDiff(kind, id, a, b) {
@@ -926,8 +926,9 @@ function summary0(show) {
   const eps = epList(show);
   const todo = eps.filter(e => e.aired && !e.seen), coming = eps.filter(e => !e.aired && !e.seen);
   let last = null; for (const e of eps) if (e.seen) last = e;
-  const seen = eps.filter(e => e.seen).length;
-  return { eps, total: eps.length, seen, pct: pctOf(seen, eps.length), last, aired: eps.filter(e => e.aired).length, todo, next: todo[0] || null, coming, nextUp: coming.find(e => e.date) || null };
+  // due: gli episodi che si potevano vedere (usciti, più quelli già segnati). La percentuale si fa su questi: ciò che non è uscito non manca
+  const seen = eps.filter(e => e.seen).length, due = eps.filter(e => e.aired || e.seen).length;
+  return { eps, total: eps.length, due, seen, pct: pctOf(seen, due), last, aired: eps.filter(e => e.aired).length, todo, next: todo[0] || null, coming, nextUp: coming.find(e => e.date) || null };
 }
 function setSeen(show, sn, e, val) {
   const s = show.seasons.find(x => x.n === sn); if (!s) return;
@@ -1532,7 +1533,8 @@ addEventListener('keydown', e => {
 // ---------- viste: serie ----------
 // [extra] serie importate con stagioni stimate (est): la percentuale è approssimata finché i dati non vengono aggiornati
 const isEst = s => !!s && !!s.est && s.manual !== false;
-function progLine(sm, show) { return sm.seen + ' di ' + sm.total + ' episodi, ' + (isEst(show) ? 'circa ' : '') + sm.pct + '%'; }
+const dueText = sm => sm.due < sm.total ? (sm.due === 1 ? ' episodio uscito' : ' episodi usciti') : ' episodi';
+function progLine(sm, show) { return sm.due ? sm.seen + ' di ' + sm.due + dueText(sm) + ', ' + (isEst(show) ? 'circa ' : '') + sm.pct + '%' : 'Nessun episodio uscito'; }
 // copertina come in Scopri; il genere (colore) arriva dal catalogo delle serie se è già in memoria: da qui non lo si carica
 function showCover(show) {
   const sc = window.Scopri; if (!sc || !sc.cover) return null;
@@ -1543,10 +1545,10 @@ function showCover(show) {
 function showCard(show, sm, right) {
   const cov = showCover(show);
   // [extra] in pausa o abbandonata: la card perde colore. Il cambio avviene a scheda aperta: il segno parte al primo disegno a scheda chiusa
-  const held = !!onHold(show), hk = 'hold:' + show.id;
+  const held = !!onHold(show) && !isDone(show, sm), hk = 'hold:' + show.id;
   if (FX.hold === show.id && !sheet) { FX.hold = null; fxMark(hk, { on: held, delay: 180 }, 460); }
   return fx(h('div', { class: 'card' + (cov ? ' sc-card' : '') + (held ? ' x-held' : ''), 'data-flip': show.id }, cov,
-    h('button', { class: 'main', onclick: () => openSheet({ type: 'show', id: show.id }), 'aria-label': 'Apri ' + show.title },
+    h('button', { class: 'main', onclick: () => openSheet({ type: 'show', id: show.id }), 'aria-label': 'Apri ' + show.title + (right.say ? ', ' + right.say : '') },
       h('span', { class: 't' }, show.title), right.meta,
       h('span', { class: 'm num where' }, sm.last && !sm.next ? ['Sei arrivato a ', h('strong', {}, code(sm.last)), ' · '] : null, progLine(sm, show)), // con un "Prossimo" in vista, dire dove sei arrivato è una ripetizione
       fxProg(h('span', { class: 'prog', role: 'img', 'aria-label': sm.pct + '% visto' }, h('span', { style: 'width:' + sm.pct + '%' })), show.id, sm.pct / 100)),
@@ -1607,20 +1609,54 @@ function viewUscita(root) {
   if (tba.length) root.append(h('h2', { class: 'sec' }, 'Data da annunciare'), h('div', { class: 'list' }, tba.map(s => h('div', { class: 'card' }, h('div', { class: 'day' }, '?', h('small', {}, 'in arrivo')), window.Standalone ? showCover(s) : null, h('button', { class: 'main', onclick: () => openSheet({ type: 'show', id: s.id }) }, h('span', { class: 't' }, s.title), h('span', { class: 'm' }, s.next || 'Nuovi episodi annunciati, senza data'))))));
   root.append(h('p', { class: 'note' }, 'Le date sono quelle della prima messa in onda originale.'));
 }
-function showState(s, sm) {
-  // [extra] pausa e abbandono, ignorati se la serie è finita
-  if (onHold(s) && !(sm.total && sm.seen === sm.total && s.status === 'ended')) return ['', s.hold === 'stop' ? 'Abbandonata' : 'In pausa'];
-  if (sm.next) return ['hot', sm.todo.length + ' da vedere'];
-  if (sm.total && sm.seen === sm.total && s.status === 'ended') return ['ok', 'Finita'];
-  if (sm.nextUp || s.status === 'upcoming') return ['', 'In arrivo'];
-  return ['ok', 'In pari'];
+// ---------- stato di una serie: si decide solo qui ----------
+// Conclusa con certezza: lo dice TVmaze (Ended), o chi l'ha inserita a mano scegliendo "Conclusa". Con dati importati e ancora stimati non lo sappiamo.
+const surelyEnded = s => s.status === 'ended' && !isEst(s);
+const isDone = (s, sm) => { sm = sm || summary(s); return !!sm.total && sm.seen === sm.total && surelyEnded(s); };
+const MESI_L = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+// "7 gennaio", con l'anno solo se manca più di qualche settimana; pre: 'il' | 'dal' ("l'8 gennaio", "dall'11 marzo")
+function dayText(d, pre) {
+  const p = parse(d), g = p.getDate(), t = (g === 1 ? '1°' : g) + ' ' + MESI_L[p.getMonth()] + (p.getFullYear() !== new Date().getFullYear() && Math.abs(days(today(), d)) > 60 ? ' ' + p.getFullYear() : '');
+  return !pre ? t : g === 8 || g === 11 ? (pre === 'il' ? 'l\'' : pre === 'dal' ? 'dall\'' : pre + ' ') + t : pre + ' ' + t;
+}
+// prossima stagione che comincia, o annunciata: { n, date } | { n } | { text }, null se non si sa niente
+function nextSeason(s, sm) {
+  const e = (sm || summary(s)).coming.find(x => x.e === 1); if (e) return { n: e.s, date: e.approx ? null : e.date };
+  if (!s.next) return null;
+  const m = /^Stagione (\d+) annunciata/.exec(s.next); return m ? { n: Number(m[1]) } : { text: s.next };
+}
+const seasonText = x => x.text ? 'nuovi episodi annunciati' : 'stagione ' + x.n + (x.date ? ' ' + dayText(x.date, 'dal') : ' annunciata');
+// k: fin | pausa | stop | attesa (non ancora uscita) | nuova (da iniziare) | vedere | pari; v (solo in pari): data | annunciata | niente | dubbia
+// l: etichetta breve, det: il dettaglio in minuscolo, c: classe della targhetta. In quest'ordine di precedenza.
+function showStatus(s, sm) {
+  sm = sm || summary(s); const ns = nextSeason(s, sm), up = sm.nextUp, end = surelyEnded(s) && !sm.coming.length, J = (...a) => a.filter(Boolean).join(' · '),
+    ep = l => l + (up.approx ? 'verso ' : '') + dayText(up.date, 'il'), more = up && !(ns && ns.date === up.date) ? ep('nuovo episodio ') : ns && !ns.text ? seasonText(ns) : '';
+  if (isDone(s, sm)) return { k: 'fin', c: 'ok done', l: 'Completata', det: 'serie conclusa' }; // anche se era in pausa: non resta niente da riprendere
+  if (onHold(s)) return s.hold === 'stop' ? { k: 'stop', c: 'off', l: 'Abbandonata', det: '' } : { k: 'pausa', c: 'off', l: 'In pausa', det: more };
+  const aired = sm.eps.some(e => e.aired);
+  if (!aired && !sm.seen) return { k: 'attesa', c: 'soon', l: 'In arrivo', det: up ? ep('esce ') : 'data da definire' };
+  if (!sm.seen) return { k: 'nuova', c: 'start', l: 'Da iniziare', det: J(end ? 'serie conclusa' : '', more) };
+  if (sm.todo.length) return { k: 'vedere', c: 'hot', l: sm.todo.length + ' da vedere', det: J(end ? 'serie conclusa' : '', more) };
+  const P = (v, det) => ({ k: 'pari', v, c: 'ok', l: 'In pari', det });
+  if (up) return P('data', ns && ns.date === up.date ? more : ep('prossimo episodio '));
+  if (ns) return P('annunciata', seasonText(ns));
+  if (sm.coming.length) return P('annunciata', 'altri episodi annunciati, senza data');
+  return s.status === 'ended' ? P('dubbia', 'non è certo che sia conclusa') : P('niente', 'nessun nuovo episodio annunciato');
+}
+const showState = (s, sm) => { const x = showStatus(s, sm); return [x.c, x.l]; };
+// targhetta dello stato: colore, testo e segno, mai solo il colore
+const STICON = { pausa: 'M9 5v14M15 5v14', stop: 'M6 6l12 12M18 6L6 18', attesa: 'M12 7v5l3.5 2M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18', nuova: 'M12 5v14M5 12h14', vedere: 'M8 5l11 7l-11 7z', pari: 'M5 12.5l4.5 4.5L19 7', fin: 'M2 12.5l4.5 4.5L15 8M12 16l1.5 1L22 8' };
+function statePill(x) {
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(g.namespaceURI, 'path');
+  for (const [k, v] of [['viewBox', '0 0 24 24'], ['width', 12], ['height', 12], ['fill', x.k === 'vedere' ? 'currentColor' : 'none'], ['stroke', 'currentColor'], ['stroke-width', 3], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round'], ['aria-hidden', 'true']]) g.setAttribute(k, v);
+  p.setAttribute('d', STICON[x.k]); g.append(p); return h('span', { class: 'pill stato ' + x.c, 'data-st': x.k }, g, x.l);
 }
 // Ripiego: extra.js sostituisce VIEWS.tutte con la sua versione (filtri e ordinamento). Questa resta per quando extra.js non parte.
 function viewTutte(root) {
   const all = Object.values(S.shows).sort((a, b) => a.title.localeCompare(b.title, 'it'));
   root.append(h('div', { class: 'bar' }, h('button', { class: 'btn', style: 'flex:1', onclick: () => openSheet({ type: 'add' }) }, '+ Aggiungi una serie')));
   if (!all.length) { root.append(waiting('shows') ? skel(4) : emptyShows()); return; }
-  let seen = 0; const cards = all.map(s => { const sm = summary(s); seen += sm.seen; const [c, l] = showState(s, sm); return showCard(s, sm, { meta: sm.next ? h('span', { class: 'm' }, 'Prossimo ', h('strong', {}, code(sm.next)), s.network ? ' · ' + s.network : '') : s.network ? h('span', { class: 'm' }, s.network) : null, action: h('span', { class: 'pill ' + c }, l) }); });
+  let seen = 0; const cards = all.map(s => { const sm = summary(s); seen += sm.seen; return showCard(s, sm, { meta: sm.next ? h('span', { class: 'm' }, 'Prossimo ', h('strong', {}, code(sm.next)), s.network ? ' · ' + s.network : '') : s.network ? h('span', { class: 'm' }, s.network) : null, action: statePill(showStatus(s, sm)) }); });
   root.append(h('h2', { class: 'sec' }, all.length + ' serie', h('span', { class: 'num' }, seen + ' episodi visti')), h('div', { class: 'list' }, cards));
 }
 
@@ -1658,14 +1694,15 @@ function sheetShow(body) {
   if (!show) { closeSheet(); return; }
   const id = show.id, sm = summary(show);
   $('sheet-title').textContent = show.title;
-  const [c, l] = showState(show, sm);
+  const st = showStatus(show, sm);
   const when = e => e.date ? (e.aired ? ', uscito il ' : e.approx ? ', esce verso il ' : ', esce il ') + fmtDate(e.date) : '';
   const nx = sm.next || sm.nextUp;
-  body.append(h('div', { class: 'kv' }, h('span', { class: 'pill ' + c }, l), [show.year, show.network, { running: 'In corso', ended: 'Conclusa', upcoming: 'In arrivo' }[show.status]].filter(Boolean).join(' · ')),
+  body.append(h('div', { class: 'kv' }, statePill(st), [show.year, show.network, show.status === 'ended' && !surelyEnded(show) ? 'Conclusa, da confermare' : { running: 'In corso', ended: 'Conclusa', upcoming: '' }[show.status]].filter(Boolean).join(' · ')),
     h('div', { class: 'where', style: 'display:flex;flex-direction:column;gap:4px' },
       h('p', { class: 'reached', style: 'margin:0;font-size:17px' }, sm.last ? ['Sei arrivato a ', h('strong', { class: 'num' }, code(sm.last))] : 'Non hai ancora iniziato'),
-      nx ? h('p', { class: 'note num' }, 'Prossimo: ', h('strong', {}, code(nx)), when(nx)) : sm.total && sm.seen === sm.total ? h('p', { class: 'note' }, 'Hai visto tutto.') : null,
-      h('div', { class: 'm num', style: 'font-size:13px;color:var(--muted)' }, sm.seen + ' di ' + sm.total + ' episodi visti, ', h('strong', { class: 'pct' }, (isEst(show) ? 'circa ' : '') + sm.pct + '%')),
+      nx ? h('p', { class: 'note num' }, 'Prossimo: ', h('strong', {}, code(nx)), when(nx)) : null,
+      st.k === 'fin' ? h('p', { class: 'note' }, 'L\'hai vista tutta: la serie è conclusa.') : st.k === 'pari' ? h('p', { class: 'note', 'data-k': 'st-det' }, 'Hai visto tutto quello che è uscito' + (st.v === 'niente' || st.v === 'dubbia' ? ': ' + st.det : '') + '.') : null,
+      h('div', { class: 'm num', style: 'font-size:13px;color:var(--muted)' }, sm.due ? [sm.seen + ' di ' + sm.due + dueText(sm) + (sm.due < sm.total ? ', ' : ' visti, '), h('strong', { class: 'pct' }, (isEst(show) ? 'circa ' : '') + sm.pct + '%'), sm.due < sm.total ? ' · ' + (sm.total - sm.due) + ' in arrivo' : ''] : 'Nessun episodio uscito'),
       fxProg(h('div', { class: 'prog', role: 'img', 'aria-label': sm.pct + '% visto' }, h('span', { style: 'width:' + sm.pct + '%' })), show.id, sm.pct / 100)));
   if (show.next) body.append(h('p', { class: 'note' }, show.next));
   body.append(h('label', { class: 'switch' }, h('input', { type: 'checkbox', id: 'upto', checked: S.upto, onchange: e => { S.upto = e.target.checked; LS.set('upto', S.upto); } }), 'Toccando un episodio segna anche i precedenti'));
@@ -1688,7 +1725,7 @@ function sheetShow(body) {
       ? h('button', { class: 'btn ghost small', 'data-k': 'b' + s.n, onclick: () => withUndo(show, c => { for (const e of epList(c)) if (e.s === s.n && e.aired && !e.seen) setSeen(c, e.s, e.e, true); }, 'Stagione ' + s.n + (partial ? ': episodi usciti segnati come visti' : ' segnata come vista')) }, partial ? 'Segna gli episodi usciti' : 'Segna tutta la stagione')
       : nSeen ? h('button', { class: 'btn ghost small', 'data-k': 'b' + s.n, onclick: () => withUndo(show, c => { const sc = c.seasons.find(x => x.n === s.n); c.watched = Object.assign({}, c.watched, { [s.n]: '0'.repeat(sc ? sc.eps : s.eps) }); }, 'Stagione ' + s.n + ' azzerata') }, 'Azzera la stagione') : null;
     body.append(h('details', { class: 'season', open: s.n === openN || show.seasons.length === 1 },
-      fx(h('summary', {}, h('span', {}, 'Stagione ' + s.n), h('em', { class: 'num' }, nSeen + '/' + eps.length), all ? fx(h('span', { class: 'pill ok', style: 'flex:none' }, '✓'), 'season:' + id + ':' + s.n, 'fx-done') : null), all ? 'season:' + id + ':' + s.n : '', 'fx-sheen'),
+      fx(h('summary', {}, h('span', {}, 'Stagione ' + s.n), h('em', { class: 'num' }, partial ? (eps.some(e => e.aired || e.seen) ? nSeen + '/' + eps.filter(e => e.aired || e.seen).length + ' · ' : '') + eps.filter(e => !e.aired && !e.seen).length + ' in arrivo' : nSeen + '/' + eps.length), all ? fx(h('span', { class: 'pill ok', style: 'flex:none' }, '✓'), 'season:' + id + ':' + s.n, 'fx-done') : null), all ? 'season:' + id + ':' + s.n : '', 'fx-sheen'),
       h('div', { class: 'in' }, range ? h('p', { class: 'note' }, range) : null, grid, bulk ? h('div', { class: 'row' }, bulk) : null)));
   }
   // [extra] pausa, voto e nota: li riempie extra.js da HOOKS.show. Dopo le stagioni: gli episodi, motivo per cui si apre la scheda, restano in prima schermata

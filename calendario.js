@@ -12,7 +12,7 @@
     const GG = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
     // cur null = mese di oggi (così a Capodanno la vista passa da sola a gennaio); sel null = giorno scelto da noi
     const st = { mode: 'elenco', cur: null, sel: null, day: '' };
-    let G = null, ctl = null; // dito in corso e calendario a schermo: stanno fuori dal disegno, così un aggiornamento dall'altro telefono non interrompe il gesto
+    let G = null, ctl = null, heard = false; // dito in corso e calendario a schermo: stanno fuori dal disegno, così un aggiornamento dall'altro telefono non interrompe il gesto
     try { if (localStorage.getItem(KEY) === 'calendario') st.mode = 'calendario'; } catch (e) {}
 
     // ---------- date: sempre stringhe AAAA-MM-GG del calendario locale, mai istanti ----------
@@ -256,6 +256,7 @@
       ctl = { move, drop };
       vp.addEventListener('pointerdown', e => { if (e.button || !e.isPrimary) return; G = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, on: false, px: e.clientX, pt: e.timeStamp, v: 0 }; });
       vp.addEventListener('pointermove', e => ctl.move(e)); for (const n of ['pointerup', 'pointercancel']) vp.addEventListener(n, e => ctl.drop(e));
+      if (!heard) { heard = true; for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, e => { if (G && ctl) ctl.drop(e); }); } // il dito può alzarsi su altro, se un aggiornamento ha spostato il calendario a gesto aperto
       vp.addEventListener('click', e => { if (e.detail > 0 && performance.now() - dragAt < 120) { e.preventDefault(); e.stopPropagation(); } }, true); // fine di uno scorrimento, non un tocco
       vp.addEventListener('keydown', e => {
         const c = e.target.closest && e.target.closest('.cal-d'); if (!c || e.altKey || e.ctrlKey || e.metaKey) return;

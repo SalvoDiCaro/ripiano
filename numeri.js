@@ -77,14 +77,14 @@
     const fc = CAT.films && CAT.films.rows ? CAT.films : null, sc = CAT.series && CAT.series.rows ? CAT.series : null, gc = CAT.games && CAT.games.rows ? CAT.games : null;
 
     // serie
-    const se = { n: 0, fin: 0, pari: 0, todo: 0, pausa: 0, stop: 0, seen: 0, total: 0, pctAvg: 0, back: 0, started: 0, dist: dist(), wlog: new Map(), wsum: 0, wfirst: '', done: [], dec: [], genres: null, matched: 0, cat: !!sc, finList: [], act: [] };
+    const se = { n: 0, fin: 0, pari: 0, attesa: 0, todo: 0, pausa: 0, stop: 0, seen: 0, total: 0, pctAvg: 0, back: 0, started: 0, dist: dist(), wlog: new Map(), wsum: 0, wfirst: '', done: [], dec: [], genres: null, matched: 0, cat: !!sc, finList: [], act: [] };
     let pctSum = 0, pctN = 0; const sItems = [], sYears = [];
     for (const s of Object.values(S.shows)) {
-      const sm = summary(s); se.n++; se.seen += sm.seen; se.total += sm.total;
-      if (sm.total) { pctSum += sm.pct; pctN++; }
+      const sm = summary(s); se.n++; se.seen += sm.seen; se.total += sm.due; // ciò che non è uscito non è un arretrato
+      if (sm.due) { pctSum += sm.pct; pctN++; }
       if (sm.seen) se.started++;
-      const fin = sm.total > 0 && sm.seen === sm.total && s.status === 'ended';
-      const state = fin ? 'fin' : s.hold === 'stop' ? 'stop' : s.hold === 'pausa' ? 'pausa' : sm.todo.length ? 'todo' : 'pari';
+      const x = showStatus(s, sm).k, fin = x === 'fin';
+      const state = fin || x === 'stop' || x === 'pausa' || x === 'attesa' ? x : sm.todo.length ? 'todo' : 'pari';
       se[state]++;
       if (state === 'todo') se.back += sm.todo.length;
       if (fin) se.finList.push({ title: s.title, last: tsYM(s.last) });
@@ -267,12 +267,12 @@
     const se = st.se;
     if (!se.n) { root.append(empty('I numeri delle tue serie partono da qui.', 'Segna qualche episodio per vedere i numeri: episodi visti, serie finite, generi preferiti.', 'Aggiungi una serie', () => leave(() => { go('serie'); openSheet({ type: 'add' }); }))); return; }
     root.append(h('section', { class: 'nm-card nm-hero' }, big(se.seen, se.seen === 1 ? 'episodio visto' : 'episodi visti'),
-      say(se.seen ? 'In ' + pl(se.started, 'serie', 'serie') + ', su ' + num(se.total) + ' episodi in tutto.' : 'Segna il primo episodio e i numeri iniziano a muoversi.')));
+      say(se.seen ? 'In ' + pl(se.started, 'serie', 'serie') + ', su ' + num(se.total) + ' episodi usciti.' : 'Segna il primo episodio e i numeri iniziano a muoversi.')));
     root.append(card('Le tue serie', tiles([se.n, 'seguite'], [se.fin, 'completate'], [se.pari, 'in pari']),
-      split([{ k: 'a', label: 'Completate', n: se.fin }, { k: 'b', label: 'In pari', n: se.pari }, { k: 'c', label: 'Con episodi da vedere', n: se.todo }, { k: 'd', label: 'In pausa', n: se.pausa }, { k: 'e', label: 'Abbandonate', n: se.stop }], 'Le tue serie'),
-      note('In pari: nessun episodio uscito da vedere.')));
+      split([{ k: 'a', label: 'Completate', n: se.fin }, { k: 'b', label: 'In pari', n: se.pari }, { k: 'c', label: 'Con episodi da vedere', n: se.todo }, { k: 'f', label: 'In arrivo', n: se.attesa }, { k: 'd', label: 'In pausa', n: se.pausa }, { k: 'e', label: 'Abbandonate', n: se.stop }], 'Le tue serie'),
+      note('In pari: hai visto tutto quello che è uscito, ma la serie può continuare.')));
     if (se.total) root.append(card('A che punto sei', h('div', { class: 'nm-rrow' }, ring(se.pctAvg, 'Media di completamento: ' + se.pctAvg + '%'),
-      h('div', {}, say('In media hai visto il ', h('strong', {}, se.pctAvg + '%'), ' di ogni serie.'), note(num(se.seen) + ' episodi su ' + num(se.total) + ', cioè il ' + pctOf(se.seen, se.total) + '% del totale.'), se.back ? note('Arretrato: ' + pl(se.back, 'episodio uscito', 'episodi usciti') + ' da vedere.') : note('Nessun arretrato: sei in pari con tutto.')))));
+      h('div', {}, say('In media hai visto il ', h('strong', {}, se.pctAvg + '%'), ' di ogni serie.'), note(num(se.seen) + ' episodi su ' + num(se.total) + ' usciti' + ', cioè il ' + pctOf(se.seen, se.total) + '% del totale.'), se.back ? note('Arretrato: ' + pl(se.back, 'episodio uscito', 'episodi usciti') + ' da vedere.') : note('Nessun arretrato: sei in pari con tutto.')))));
     if (se.wsum) root.append(card('Episodi per mese', monthsCols(st.m12, st.m12.eps, 'Episodi per mese'),
       note('Conta solo gli episodi segnati giorno per giorno da quando usi Ripiano' + (se.wfirst ? ' (' + (se.wfirst.length > 7 ? 'dal ' + fmtDate(se.wfirst) : 'da ' + MESIL[+se.wfirst.slice(5) - 1] + ' ' + se.wfirst.slice(0, 4)) + ')' : '') + '. Quelli segnati in blocco sono nel totale, non nel grafico.')));
     const dy = se.done.filter(d => d.date.startsWith(String(st.Y)));

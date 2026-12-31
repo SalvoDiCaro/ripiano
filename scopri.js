@@ -217,7 +217,7 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
     let sh = null; try { sh = Object.values(S.shows).find(x => seriesHits(x).includes(i)) || null; } catch (e) {}
     if (!sh) return 'tra le tue serie';
     const sm = summary(sh), r = okRate(sh.rate);
-    const st = sm.todo.length ? sm.todo.length + ' da vedere' : sm.total && sm.seen === sm.total ? 'vista tutta' : sm.seen ? 'in pari' : 'da iniziare';
+    const st = showStatus(sh, sm).l.toLowerCase();
     return (r != null ? 'Il tuo voto: ' + dec(r) + ' · ' : '') + st;
   }
   // film segnato come visto da Scopri: stessa domanda sul voto delle serie, che si può saltare

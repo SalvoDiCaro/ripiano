@@ -342,7 +342,7 @@
     function stateOf(o) {
       if (o.kind === 'series') {
         const s = showIn(o); if (!s) return { in: false, t: '' };
-        const sm = summary(s), x = showState(s, sm); return { in: true, t: x[1] + (sm.seen && sm.seen < sm.total ? ' · ' + sm.seen + ' di ' + sm.total : ''), v: okRate(s.rate) };
+        const sm = summary(s), x = showState(s, sm); return { in: true, t: x[1] + (sm.seen && sm.seen < sm.due ? ' · ' + sm.seen + ' di ' + sm.due : ''), v: okRate(s.rate) };
       }
       const cfg = K[o.kind].cfg, m = S[K[o.kind].doc][o.id]; if (!m) return { in: false, t: '' };
       let x = []; try { x = cfg.xmeta ? cfg.xmeta(m).filter(Boolean).slice(0, 1) : []; } catch (e) {}

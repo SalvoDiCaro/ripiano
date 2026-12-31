@@ -80,7 +80,7 @@
         for (const o of s.seasons) if (o !== x) { const od = done[o.n]; if (full.includes(o)) { if (od && dn(od) <= e && dn(od) > e - 7) n -= o.eps; } else n -= wstr(s, o).split('1').length - 1; }
         if (n >= x.eps && (!corsa || d < corsa.d || t + ', stagione ' + x.n < corsa.t)) corsa = { t: t + ', stagione ' + x.n, d };
       }
-      if (s.status !== 'ended' || !total || seen !== total) continue;
+      if (!surelyEnded(s) || !total || seen !== total) continue;
       const all = ds.length === s.seasons.length, end = ds[ds.length - 1] || '';
       fine.push({ t, d: all ? end : '' });
       if (s.seasons.length === 1 && total <= 10) mini.push({ t, d: all ? end : '' });

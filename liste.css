@@ -1,1 +1,72 @@
-/* liste */
+/* Ripiano: Liste. Prefisso li-. I colori della lista (lc0..lc7) valgono in chiaro e in scuro: la tinta si mescola con la superficie. */
+.lc0{--lc:#D8412F}.lc1{--lc:#E8812A}.lc2{--lc:#D9A514}.lc3{--lc:#3B9A5A}.lc4{--lc:#178F95}.lc5{--lc:#3A72DB}.lc6{--lc:#8455D6}.lc7{--lc:#D1468A}
+.li-ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.li-dock{flex:none;display:flex}
+.li-entry{display:inline-flex;align-items:center;gap:6px;border-style:dashed}
+/* la riga dei filtri scorre di lato: questa voce resta sempre in vista sul bordo destro */
+#view>.chips>.li-dock{position:sticky;right:-16px;z-index:1;margin:-3px -16px -3px -6px;padding:3px 16px 3px 12px;background:linear-gradient(90deg,transparent,var(--bg) 12px)}
+.li-entry .li-ic{width:17px;height:17px}
+/* con molti filtri accanto (gli stati delle serie) resta solo il segno: il nome continua a leggerlo chi usa la voce */
+@media (max-width:430px){#view>.chips:has(>button:nth-of-type(5))>.li-dock>.li-entry{font-size:0;gap:0;min-width:44px;padding:0 12px;justify-content:center}}
+.li-tile{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:15px;font:800 26px/1 var(--display);color:var(--ink);background:color-mix(in srgb,var(--lc) 30%,var(--surface));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--lc) 55%,var(--surface))}
+.li-tile.big{width:64px;height:64px;border-radius:19px;font-size:34px}
+.li-all{display:flex;flex-direction:column;gap:10px}
+.li-card,.li-head{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:78px;padding:12px;text-align:left;border-radius:18px;background:color-mix(in srgb,var(--lc) 9%,var(--surface));border:1px solid color-mix(in srgb,var(--lc) 34%,var(--line));box-shadow:0 2px 0 color-mix(in srgb,var(--lc) 30%,var(--line))}
+.li-card{overflow:hidden;transition:transform var(--t-1)}
+.li-card:active{transform:scale(.98)}
+.li-ct{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.li-ct b{font:700 18px/1.2 var(--display);letter-spacing:-.01em;overflow-wrap:anywhere}
+.li-ct small{font-size:13px;line-height:1.35;color:var(--muted)}
+.li-head .prog{height:8px;border-radius:4px;margin:2px 0 0}
+.li-head .prog span{background:var(--lc);border-radius:4px}
+.li-fan{flex:none;display:flex;padding-left:20px}
+.li-fan .sc-cov.sm{width:36px;margin-left:-18px;box-shadow:0 2px 6px var(--shadow)}
+.li-fan .sc-cov.sm:nth-child(1){transform:rotate(-7deg);z-index:3}.li-fan .sc-cov.sm:nth-child(2){z-index:2}.li-fan .sc-cov.sm:nth-child(3){transform:rotate(7deg);z-index:1}
+.li-fan .sc-cov-i{font-size:15px}.li-fan .sc-cov.sm .sc-cov-y{display:none}
+.li-back{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;min-height:44px;max-width:100%;margin:-8px 0 -6px -6px;padding:0 8px 0 2px;font-weight:700;font-size:14px;color:var(--accent);text-align:left}
+.li-back span{min-width:0;overflow-wrap:anywhere;line-height:1.2}
+.li-even>.btn{flex:1 1 0;min-width:min-content}
+.li-end{margin-top:10px}
+.li-bar{flex-wrap:wrap;justify-content:space-between}
+.li-bar .field{height:44px;margin-left:auto}
+.li-x{flex:none;align-self:center;width:44px;height:44px;margin-right:-4px;border-radius:50%;font-size:22px;line-height:1;color:var(--muted)}
+.li-x:active{background:var(--sunk);color:var(--danger)}
+/* estrazione */
+.li-won{display:flex;align-items:center;gap:14px;padding:14px;border-radius:18px;background:var(--tint);min-height:128px}
+.li-reel{flex:none;width:68px;overflow:hidden;border-radius:9px}
+.li-reel .sc-cov.sm{width:68px}
+.li-wt{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.li-wt b{font:800 20px/1.15 var(--display);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.li-wt small{font-size:13px;color:var(--muted)}
+.li-pop{animation:li-pop 420ms var(--e-spring) var(--fx-d,0ms) both}
+@keyframes li-pop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
+.li-dots{animation:li-dots 700ms ease-in-out infinite alternate}
+@keyframes li-dots{from{opacity:.45}to{opacity:1}}
+/* modulo */
+.li-form{display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:18px;background:var(--surface);border:1px solid var(--line);box-shadow:0 2px 0 var(--line)}
+.li-frow{display:flex;align-items:flex-end;gap:12px}
+.li-frow .lab{flex:1;min-width:0}
+.li-em,.li-co{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px}
+.li-em button,.li-co button{height:44px;border-radius:12px;font-size:23px;line-height:1;display:grid;place-items:center;border:2px solid transparent}
+.li-em button[aria-pressed="true"]{background:var(--sunk);border-color:var(--ink)}
+.li-co i{display:block;width:28px;height:28px;border-radius:50%;background:var(--lc)}
+.li-co button[aria-pressed="true"]{border-color:var(--ink)}
+.li-warn{color:var(--danger);font-weight:600}
+.li-warn:empty{display:none}
+/* scheda di un titolo */
+.li-box{display:flex;flex-direction:column;gap:10px}
+.li-btn{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:7px 12px;border-radius:14px;border:1px solid var(--line);background:var(--surface);text-align:left;font-size:14px}
+.li-btn:active{background:var(--tint)}
+.li-bt{font-weight:700}
+.li-none{flex:1;color:var(--muted);font-size:13px}
+.li-tags{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:4px}
+.li-tag{max-width:100%;padding:4px 9px;border-radius:12px;font-size:12px;font-weight:700;line-height:1.25;overflow-wrap:anywhere;background:color-mix(in srgb,var(--lc,var(--line)) 24%,var(--surface))}
+.li-chev .li-ic{display:block;width:16px;height:16px;transform:rotate(-90deg);color:var(--muted);transition:transform var(--t-2) var(--e-out)}
+.li-btn[aria-expanded="true"] .li-chev .li-ic{transform:rotate(90deg)}
+.li-pick .chip{max-width:100%;overflow-wrap:anywhere;padding-top:6px;padding-bottom:6px;line-height:1.2;text-align:left}
+.li-dash{border-style:dashed}
+.li-add{display:flex;flex-direction:column;gap:12px}
+/* cercare e finire restano a portata di mano anche in fondo all'elenco */
+.li-add>.bar{position:sticky;top:0;z-index:5;margin:-8px -16px;padding:8px 16px;background:var(--bg)}
+.li-found .sc-card>.own{width:auto;min-width:76px;padding:0 10px;white-space:nowrap}
+@media (max-width:350px){.li-even>.btn{padding-left:8px;padding-right:8px;font-size:15px}.li-even>.btn .li-ic{display:none}.li-end>.btn{font-size:14px}.li-bar .field{width:100%}.li-fan .sc-cov.sm:nth-child(3){display:none}.li-tile{width:46px;height:46px;font-size:23px}.li-card,.li-head{gap:10px;padding:10px}.li-wt b{font-size:18px}}

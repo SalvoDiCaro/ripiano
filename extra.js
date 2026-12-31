@@ -40,8 +40,8 @@
   const minsOf = g => { const d = det(g && g.id, g || {}); return d.tmax || d.tmin || null; };
   // giocatori: { min, max } oppure null. Senza massimo: "da N in su".
   const playersOf = g => { const d = det(g && g.id, g || {}); return d.pmin || d.pmax ? { min: d.pmin || 1, max: d.pmax || 99, open: !d.pmax } : null; };
-  const finished = (s, sm) => !!sm.total && sm.seen === sm.total && s.status === 'ended';
-  const holdOf = (s, sm) => (s.hold === 'pausa' || s.hold === 'stop') && !finished(s, sm || summary(s)) ? s.hold : '';
+  const finished = (s, sm) => isDone(s, sm); // la regola sta in app.js (showStatus)
+  const holdOf = (s, sm) => finished(s, sm) ? '' : onHold(s);
   const rateOf = s => okRate(s && s.rate);
   // Un mese già compattato (AAAA-MM) può ritrovarsi accanto i suoi giorni arrivati da un altro dispositivo: conta una volta sola, il valore più alto.
   const wlogOf = s => {
@@ -190,12 +190,14 @@
   // ---------- serie: vista Tutte con filtri, voto e nota ----------
   S.sh.serie = S.sh.serie || { filter: 'all', sort: 'name' };
   VIEWS.tutte = root => {
-    const st = S.sh.serie, all = Object.values(S.shows).map(s => { const sm = summary(s), fin = finished(s, sm), hold = holdOf(s, sm); return { s, sm, fin, hold }; });
+    const st = S.sh.serie, all = Object.values(S.shows).map(s => { const sm = summary(s), x = showStatus(s, sm); return { s, sm, x, hold: holdOf(s, sm) }; });
     root.append(h('div', { class: 'bar' }, h('button', { class: 'btn', style: 'flex:1', onclick: () => openSheet({ type: 'add' }) }, '+ Aggiungi una serie')));
     if (!all.length) { root.append(waiting('shows') ? skel(4) : emptyShows()); if (!waiting('shows')) savedBlock(root); return; }
-    const f = { all, run: all.filter(r => !r.fin && !r.hold), pausa: all.filter(r => r.hold === 'pausa'), fin: all.filter(r => r.fin), stop: all.filter(r => r.hold === 'stop') };
-    if (!f[st.filter]) st.filter = 'all';
-    const chips = [['all', 'Tutte'], ['run', 'In corso'], ['pausa', 'In pausa'], ['fin', 'Finite'], ['stop', 'Abbandonate']].filter(([k]) => k === 'all' || f[k].length || st.filter === k);
+    const FL = [['all', 'Tutte'], ['vedere', 'Da vedere'], ['pari', 'In pari'], ['fin', 'Completate'], ['nuova', 'Da iniziare'], ['attesa', 'In arrivo'], ['pausa', 'In pausa o abbandonate']], f = { all };
+    for (const [k] of FL.slice(1)) f[k] = all.filter(r => r.x.k === k || (k === 'pausa' && r.x.k === 'stop'));
+    if (st.filter === 'stop') st.filter = 'pausa'; // chiavi dei filtri di prima ('run' ricade su Tutte)
+    if (!f[st.filter] || !f[st.filter].length) st.filter = 'all'; // l'ultima del gruppo ha cambiato stato: niente elenco vuoto
+    const chips = FL.filter(([k]) => k === 'all' || f[k].length);
     if (chips.length > 1) root.append(h('div', { class: 'chips' }, chips.map(([k, l]) => h('button', { class: 'chip num', 'aria-pressed': st.filter === k ? 'true' : 'false', onclick: () => { st.filter = k; render(); } }, l + ' ' + f[k].length))));
     const list = f[st.filter].slice(), byName = (a, b) => a.s.title.localeCompare(b.s.title, 'it');
     list.sort(st.sort === 'rate' ? (a, b) => (rateOf(b.s) || 0) - (rateOf(a.s) || 0) || byName(a, b) : st.sort === 'last' ? (a, b) => (b.s.last || 0) - (a.s.last || 0) || byName(a, b) : byName);
@@ -203,12 +205,15 @@
     root.append(h('div', { class: 'bar' }, h('p', { class: 'note num', style: 'flex:1' }, pl(list.length, 'serie', 'serie') + ' · ' + pl(seen, 'episodio visto', 'episodi visti')),
       h('select', { class: 'field', id: 'ssort', 'aria-label': 'Ordina per', style: 'height:40px', onchange: e => { st.sort = e.target.value; render(); } }, [['name', 'Per nome'], ['rate', 'Per mio voto'], ['last', 'Ultime viste']].map(([v, t]) => h('option', { value: v, selected: v === st.sort }, t)))));
     if (!list.length) { root.append(h('p', { class: 'note' }, 'Nessuna serie in questo elenco.')); savedBlock(root); return; }
-    root.append(h('div', { class: 'list' }, list.map(({ s, sm, hold }) => {
-      const [c, l] = showState(s, sm), rate = rateOf(s), note = noteOf(s);
+    root.append(h('div', { class: 'list' }, list.map(({ s, sm, x, hold }) => {
+      const rate = rateOf(s), note = noteOf(s);
       return held(hold, showCard(s, sm, {
-        meta: [sm.next ? h('span', { class: 'm' }, 'Prossimo ', h('strong', {}, code(sm.next)), s.network ? ' · ' + s.network : '') : s.network ? h('span', { class: 'm' }, s.network) : null,
+        // stato e suo dettaglio insieme, sotto il titolo: il testo della card resta largo anche su uno schermo stretto
+        say: x.l + (x.det && x.k !== 'fin' ? ', ' + x.det : ''),
+        meta: [h('span', { class: 'st-row' }, statePill(x), x.det && x.k !== 'fin' ? h('span', { class: 'st-det' }, x.det[0].toUpperCase() + x.det.slice(1)) : null),
+          sm.next ? h('span', { class: 'm' }, 'Prossimo ', h('strong', {}, code(sm.next)), s.network ? ' · ' + s.network : '') : s.network ? h('span', { class: 'm' }, s.network) : null,
           note ? h('span', { class: 'm x-line' }, 'Nota: ' + note) : null],
-        action: h('span', { class: 'x-side' }, rate != null ? fx(h('span', { class: 'vote num', 'aria-label': 'Il tuo voto: ' + dec(rate) }, dec(rate)), 'rate:shows:' + s.id, 'fx-stamp', '') : null, h('span', { class: 'pill ' + c }, l))
+        action: rate != null ? h('span', { class: 'x-side' }, fx(h('span', { class: 'vote num', 'aria-label': 'Il tuo voto: ' + dec(rate) }, dec(rate)), 'rate:shows:' + s.id, 'fx-stamp', '')) : null
       }));
     })));
     if (st.filter === 'all') savedBlock(root);

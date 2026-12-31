@@ -1,1 +1,54 @@
-/* uscite */
+/* Ripiano: stato delle serie e uscite. Si animano solo transform e opacity. */
+.pill.stato{display:inline-flex;align-items:center;gap:4px}
+.pill.stato svg{flex:none}
+.pill.stato.done{background:var(--ok);color:var(--on)}
+.pill.stato.soon{background:var(--tint);color:var(--accent)}
+.pill.stato.start{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--edge)}
+.st-row{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;margin:2px 0 1px}
+.st-det{flex:0 1 auto;min-width:0;color:var(--ink);font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+
+/* due titoli affiancati al posto di un altro interruttore: quello scelto è pieno e sottolineato */
+.us-scope{display:flex;gap:18px;margin:-4px 0 -6px}
+.us-scope button{position:relative;min-height:44px;padding:4px 0 8px;font:800 19px/1.15 var(--display);letter-spacing:-.01em;color:var(--muted);text-align:left}
+.us-scope button::after{content:"";position:absolute;left:0;right:0;bottom:4px;height:3px;border-radius:3px;background:var(--accent);transform:scaleX(0);transform-origin:0 50%;transition:transform var(--t-3) var(--e-out)}
+.us-scope button[aria-pressed="true"]{color:var(--ink)}
+.us-scope button[aria-pressed="true"]::after{transform:none}
+
+.us-strip{display:flex;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding:0 16px;scrollbar-width:none;margin:0 -16px;padding:4px 16px 6px}
+.us-strip::-webkit-scrollbar{display:none}
+.us-post{flex:none;width:112px;scroll-snap-align:start;display:flex;flex-direction:column;gap:7px;text-align:left}
+.us-pic{position:relative;display:block;border-radius:12px;box-shadow:0 2px 0 var(--line),0 8px 18px var(--shadow);transition:transform var(--t-1) var(--e-out)}
+.us-pic .sc-cov.sm{width:112px;border-radius:12px;align-self:auto}
+.us-pic .sc-cov-i{font-size:34px}
+.us-post:active .us-pic{transform:scale(.96)}
+.us-in{position:absolute;z-index:4;left:6px;bottom:6px;padding:3px 8px;border-radius:99px;background:var(--accent);color:var(--on);font:700 12px/1.3 var(--body)}
+.us-pt{font:700 13px/1.2 var(--display);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#view.enter .us-post{animation:us-rise 420ms var(--e-soft) calc(var(--i)*45ms) backwards}
+@keyframes us-rise{from{opacity:0;transform:translateX(28px) rotate(2deg)}}
+
+.us-sep{width:1px;align-self:stretch;margin:8px 2px;background:var(--line)}
+.us-tag{align-self:flex-start;font:700 12px/1.2 var(--body);color:var(--muted)}
+.us-tag.new{color:var(--accent)}
+.us-side{flex:none;align-self:center;display:flex}
+.us-side .own{width:76px;min-width:0;padding:0 4px;font-size:12.5px;line-height:1.15;text-align:center}
+.us-own{border-color:var(--accent);background:linear-gradient(90deg,var(--tint),var(--surface) 70%)}
+.us-past{display:flex;align-items:center;gap:8px;min-height:44px;margin-bottom:-6px;padding:0 14px;border-radius:12px;background:var(--tint);color:var(--ink);font:700 14px/1.2 var(--body);text-align:left}
+.us-past .num{margin-left:auto;color:var(--muted)}
+.us-past i{width:8px;height:8px;margin:-4px 4px 0 2px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform var(--t-2,200ms) var(--e-out)}
+.us-past[aria-expanded="true"] i{transform:translateY(3px) rotate(225deg)}
+@media (prefers-reduced-motion:reduce){.us-past i{transition:none}}
+.us-it{color:var(--ink)!important;font-weight:600}
+.us-box{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-radius:14px;background:var(--tint)}
+.us-eye{font:700 13px/1.2 var(--body);color:var(--accent)}
+.us-big{font:800 22px/1.15 var(--display);letter-spacing:-.01em}
+.us-box .note{color:var(--ink);opacity:.82}
+
+/* Film: cinque voci. Fino a dove possibile stanno tutte in riga, poi scorre il segmento */
+@media (max-width:420px){body[data-tab="film"] #seg:has(button:nth-child(5)){gap:1px}body[data-tab="film"] #seg:has(button:nth-child(5)) button{padding:0 5px;letter-spacing:-.01em}}
+@media (max-width:340px){body[data-tab="film"] #seg:has(button:nth-child(5)) button{padding:0 3px;font-size:12px;letter-spacing:-.02em}}
+@media (max-width:379px){
+  .us-side .own{width:68px}
+  .us-side .pill{white-space:normal;text-align:center;max-width:76px;border-radius:10px}
+  .us-sep{display:none}
+  .us-scope{gap:14px}.us-scope button{font-size:17px}
+}

@@ -7,16 +7,15 @@
   // ================= NOVITÀ: si aggiorna solo qui =================
   // A ogni giro cambiare id (una data): la scheda si ripropone una volta per telefono. Quattro o cinque voci: icona (ICO), titolo, una frase, dove porta.
   const NOVITA = {
-    id: '2026-12-31',
+    id: '2026-12-31b',
     voci: [
+      { ico: 'cal', t: 'Film e serie in uscita', p: 'I prossimi film e le nuove stagioni, con la data prevista.', go: () => { closeSheet(); S.seg.film = 'fuscita'; if (S.wantSeg) delete S.wantSeg.film; go('film'); } },
+      { ico: 'year', t: 'Stato di ogni serie', p: 'In pari, completata, da iniziare: lo vedi in Tutte, e puoi filtrare.', go: () => goSerie('tutte') },
+      { ico: 'star', t: 'Liste', p: 'Mettete insieme serie, film e giochi, con un nome e un\'emoji.', go: () => openSheet({ type: 'liste' }) },
       { ico: 'cards', t: 'Cosa guardiamo stasera?', p: 'Scegliete a turno, in segreto. Alla fine escono i titoli che piacciono a tutti e due.', go: () => openSheet({ type: 'stasera' }) },
-      { ico: 'year', t: 'Il vostro anno', p: 'Serie, film e partite dell\'anno, da sfogliare insieme.', go: () => Anno.open(annoY(), 0) },
-      { ico: 'cal', t: 'Calendario', p: 'Le prossime uscite mese per mese. Le puoi portare nel calendario del telefono.', go: goCalendar },
-      { ico: 'dice', t: 'Tavolo da gioco', p: 'Segnapunti, timer e chi comincia, pronti mentre giocate.', go: () => Tavolo.open('punti') },
       { ico: 'swipe', t: 'Scorri per segnare visto', p: 'In Da vedere trascina una serie verso destra: l\'episodio è segnato.', go: goSwipe }
     ]
   };
-
   const HOUR = 36e5, DAY = 24 * HOUR, now = () => Date.now(), KEY = 'ripiano.guida.';
   const ram = {}; // se la memoria del telefono non è disponibile vale per questa apertura
   const mem = {

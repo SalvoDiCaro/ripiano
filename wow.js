@@ -211,7 +211,7 @@
     if (on()) safe('festa', () => {
       const full = w => w.length && !w.includes('0'), done = show.seasons.filter(s => full(wstr(show, s)) && !full(String((before || {})[s.n] || '').padEnd(s.eps, '0').slice(0, s.eps))).map(s => s.n), sm = summary(show);
       const all = sm.total && sm.seen === sm.total && sm0.seen < sm0.total;
-      if (all && show.status === 'ended') plan = { big: true, show, a: 'Serie finita', b: show.title, c: sm.total + ' episodi visti', t: now() };
+      if (all && isDone(show, sm)) plan = { big: true, show, a: 'Serie finita', b: show.title, c: sm.total + ' episodi visti', t: now() };
       else if (done.length) plan = { big: false, show, a: done.length > 1 ? done.length + ' stagioni finite' : 'Stagione ' + done[0] + ' finita', b: '', c: '', t: now() };
     });
     return sd0.apply(this, arguments);

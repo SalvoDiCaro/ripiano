@@ -269,7 +269,7 @@ const KINDS = ['shows', 'games', 'films'];
 const cloud = { cols: {}, ready: {}, pending: {}, wait: 0, timer: 0, boot: false, base: {}, ibase: { games: {}, films: {} }, q: [], run: 0, rej: {}, full: false, code: '', evT: 0 };
 // Ultimi visti noti come sincronizzati, per serie. All'avvio valgono quelli della copia locale non modificata.
 // Per film e giochi la base sono le date (partite, visioni ripetute) dell'ultima copia sincronizzata: alla fusione dicono quali sono state aggiunte o tolte qui.
-const itemBase = d => { const b = {}; if (d && Array.isArray(d.plays)) b.plays = d.plays.slice(); if (d && Array.isArray(d.re)) b.re = d.re.slice(); return b; };
+const itemBase = d => { const b = {}; if (d && Array.isArray(d.plays)) b.plays = d.plays.slice(); if (d && Array.isArray(d.re)) b.re = d.re.slice(); if (d && d.pl && typeof d.pl === 'object') b.pl = Object.assign({}, d.pl); return b; };
 // Versioni. Ogni scrittura porta un identificativo (rv) e quelli delle versioni da cui discende (rh, i più recenti prima, al massimo RHMAX).
 // Servono a riconoscere, quando arriva un documento remoto, se discende dalla versione che conosciamo (si prende com'è), se è l'eco di una
 // nostra scrittura, o se un altro dispositivo ha scritto partendo da una versione più vecchia: in quel caso le due copie si fondono (mergeDoc)
@@ -329,7 +329,7 @@ function setSync(s, n) {
 // Il documento diventa "dirty". La prima volta si conserva accanto la base dell'ultima copia sincronizzata ({ w } visti delle serie,
 // { b } date di film e giochi): alla fusione dice che cosa è stato cambiato qui, tolto compreso. Il vecchio valore 1 resta valido.
 function save(kind, id) {
-  if (kind === 'shows') persStamp(id);
+  if (kind === 'shows') persStamp(id); else if (kind === 'games') plStamp(id);
   LS.set(kind, S[kind]);
   if (!dirty[kind][id]) dirty[kind][id] = kind === 'shows' ? (cloud.base[id] ? { w: cloud.base[id] } : 1) : (cloud.ibase[kind] && cloud.ibase[kind][id] ? { b: cloud.ibase[kind][id] } : 1);
   LS.set('dirty', dirty);
@@ -437,6 +437,43 @@ function mergeDates(r, l, b, uniq) {
   }
   return out.sort();
 }
+// Partite con un codice ciascuna (campo pl: { codice: data, oppure 0 se tolta }). Le sole date non bastano: due date uguali su due telefoni possono
+// essere la stessa partita o due diverse. Con i codici la fusione è un'unione in cui "tolta" vince sempre: stesso risultato in qualunque ordine.
+// plays resta l'elenco delle date per tutto il resto dell'app; save() ricava i codici dalle differenze, così i moduli non devono saperlo.
+const PLK = new Map(); // codici noti per gioco: un Annulla che rimette una copia vecchia non li fa dimenticare
+const plDates = d => Array.isArray(d && d.plays) ? d.plays.filter(v => typeof v === 'string' && v) : [];
+const plRead = o => { const m = new Map(); if (o && typeof o === 'object' && !Array.isArray(o)) for (const k in o) if (o[k] === 0 || typeof o[k] === 'string') m.set(k, o[k]); return m; };
+const plJoin = (a, b) => { const m = new Map(a); for (const [k, v] of b) if (v === 0 || !m.has(k)) m.set(k, v); return m; };
+const plOut = m => { const o = {}; for (const k of [...m.keys()].sort()) o[k] = m.get(k); return o; };
+const plLive = m => [...m.values()].filter(v => v !== 0).sort();
+// allinea i codici alle date. mine: le differenze sono modifiche fatte qui (codici nuovi); altrimenti vengono da un documento senza codici
+// o di una versione precedente, e il codice dipende solo dal contenuto: ogni telefono ricava lo stesso.
+function plAlign(m, d, mine) {
+  m = new Map(m); const want = new Map(), have = new Map(), log = new Map();
+  for (const v of plDates(d)) want.set(v, (want.get(v) || 0) + 1);
+  for (const [k, v] of m) if (v !== 0) { if (!have.has(v)) have.set(v, []); have.get(v).push(k); }
+  for (const x of Array.isArray(d && d.tvp) ? d.tvp : []) if (x && typeof x.i === 'string') log.set(x.i, x.x ? 0 : x.d); // una partita con i punti usa il codice dei suoi punti
+  for (const v of new Set([...want.keys(), ...have.keys()])) {
+    const ids = (have.get(v) || []).sort(); let n = (want.get(v) || 0) - ids.length;
+    if (n < 0) { // si tolgono prima quelle i cui punti sono stati tolti, per ultime quelle con i punti
+      const w = k => log.get(k) === 0 ? 0 : log.has(k) ? 2 : 1; ids.sort((a, b) => w(a) - w(b) || (a < b ? 1 : -1));
+      for (const k of ids.slice(0, -n)) m.set(k, 0);
+    }
+    if (n > 0) for (const [k, x] of [...log].sort()) if (n > 0 && x === v && !m.has(k)) { m.set(k, v); n--; }
+    for (let i = 0; n > 0; n--) { let k; if (mine) k = newRv(); else { while (m.has('L' + v + '#' + i)) i++; k = 'L' + v + '#' + i; } m.set(k, v); }
+  }
+  return m;
+}
+const plOf = (d, base) => plAlign(d && d.pl ? plRead(d.pl) : base ? plAlign(plRead(base.pl), base) : [], d);
+function plKnow(id) { const g = S.games[id]; if (g && (g.pl || plDates(g).length)) PLK.set(String(id), plOf(g)); else PLK.delete(String(id)); }
+function plKnowAll() { PLK.clear(); for (const id in S.games) plKnow(id); }
+function plStamp(id) {
+  const g = S.games[id], k = PLK.get(String(id)); if (!g) { PLK.delete(String(id)); return; }
+  if (!k && !g.pl && !plDates(g).length) return;
+  const m = plAlign(plJoin(k || [], plRead(g.pl)), g, true); g.pl = plOut(m); PLK.set(String(id), m);
+}
+const plSame = (a, b) => a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
+plKnowAll();
 // Fusione al primo snapshot tra copia locale modificata e documento remoto.
 // Con i visti di partenza (base) è a tre vie: l'episodio cambiato qui, segnato o tolto, vince; gli altri seguono il remoto.
 // Senza base (documento reso "dirty" da una versione precedente) i visti si sommano.
@@ -454,6 +491,10 @@ function mergeDoc(kind, remote, local, base) {
       if (remote[k] == null && local[k] == null) continue;
       const m = k === 're' && gone ? [] : mergeDates(remote[k], local[k], b ? b[k] || [] : null, uniq).slice(-max);
       if (m.length) out[k] = m; else delete out[k];
+    }
+    if (kind === 'games' && (remote.pl || local.pl || out.plays)) {
+      const m = plJoin(plOf(remote, b), plOf(local, b)), v = plLive(m).slice(-500);
+      if (m.size) out.pl = plOut(m); if (v.length) out.plays = v; else delete out.plays;
     }
     return out;
   }
@@ -503,7 +544,7 @@ function sameDocs(a, b) { try { return JSON.stringify(a) === JSON.stringify(b); 
 //   (un dispositivo rimasto indietro ha sovrascritto la nostra ultima scrittura): se ricordiamo l'antenato comune si fonde e si riscrive.
 function applySnap(kind, snap) {
   if (snap.metadata && snap.metadata.fromCache) return;
-  const next = {}, seen = {}, first = !cloud.ready[kind], again = [];
+  const next = {}, seen = {}, first = !cloud.ready[kind], again = []; cloud.heal = new Set();
   const lean = d => { const o = Object.assign({}, d); delete o.rv; delete o.rh; return o; };
   for (const d of snap.docs) {
     const id = d.id, key = kind + '/' + id, p = cloud.pending[key], mark = dirty[kind][id], loc = S[kind][id];
@@ -531,13 +572,18 @@ function applySnap(kind, snap) {
       }
     }
     next[id] = r; rebase(kind, id, r);
+    // un telefono rimasto indietro ha scritto sopra senza conoscere alcune partite: tornano al loro posto (non se il gioco è stato tolto e riaggiunto)
+    if (kind === 'games' && loc && PLK.has(String(id)) && rv.rh.some(v => v !== '0')) {
+      const a = plOf(r), m = plJoin(PLK.get(String(id)), a);
+      if (!plSame(m, a)) { const g = next[id] = Object.assign({}, r, { pl: plOut(m) }), v = plLive(m).slice(-500); if (v.length) g.plays = v; else delete g.plays; dirty[kind][id] = 1; rebase(kind, id, r); cloud.heal.add(id); again.push(id); }
+    }
   }
   for (const id in S[kind]) if (!seen[id] && dirty[kind][id]) next[id] = S[kind][id];
   if (kind === 'shows') { for (const id in cloud.base) if (!next[id]) rebase(kind, id, null); }
   else for (const id in cloud.ibase[kind]) if (!next[id]) rebase(kind, id, null);
   if (!first && !again.length && sameDocs(next, S[kind])) return; // eco di una scrittura appena fatta: niente da salvare né da ridisegnare
   S[kind] = next; LS.set(kind, next);
-  if (kind === 'shows') persAll();
+  if (kind === 'shows') persAll(); else if (kind === 'games') plKnowAll();
   if (again.length) LS.set('dirty', dirty);
   if (first) { cloud.ready[kind] = true; for (const id in dirty[kind]) push(kind, id); }
   for (const id of again) { const p = cloud.pending[kind + '/' + id]; delete cloud.rej[kind + '/' + id]; if (p) p.again = true; else push(kind, id); }

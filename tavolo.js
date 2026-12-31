@@ -62,7 +62,7 @@
   }
   // La stessa partita già presente nelle due copie ma non nella base (risposta persa, fusioni incrociate) verrebbe contata due volte
   function unghost(out, r, l, base) {
-    if (!base || !Array.isArray(out.plays)) return;
+    if (out.pl || !base || !Array.isArray(out.plays)) return; // con un codice per partita (app.js) il doppione non può nascere
     const mine = new Set(rawLog(l).filter(x => !x.x).map(x => x.i)), both = new Map(); for (const x of rawLog(r)) if (!x.x && mine.has(x.i)) both.set(x.d, (both.get(x.d) || 0) + 1);
     const B = Array.isArray(base.plays) ? base.plays : [], ps = out.plays.slice();
     for (const [d, n] of both) for (let k = n - B.filter(v => v === d).length; k > 0; k--) { const i = ps.indexOf(d); if (i >= 0) ps.splice(i, 1); }
@@ -107,7 +107,7 @@
   if (typeof snap0 === 'function') window.applySnap = function (kind) {
     const was = S.games, r = snap0.apply(this, arguments); if (kind !== 'games' || S.games === was) return r;
     try { // un gioco tolto del tutto e poi riaggiunto riparte da capo (rh solo '0'): lì non si rimette niente
-      const fix = []; for (const id in S.games) { const g = S.games[id], o = was[id]; if (o && g !== o && (o.tvl || o.tvp) && !dirty.games[id] && Array.isArray(g.rh) && g.rh.some(v => v !== '0') && heal(g, o)) fix.push(id); }
+      const fix = []; for (const id in S.games) { const g = S.games[id], o = was[id]; if (o && g !== o && (o.tvl || o.tvp) && (!dirty.games[id] || (cloud.heal && cloud.heal.has(id))) && Array.isArray(g.rh) && g.rh.some(v => v !== '0') && heal(g, o)) fix.push(id); }
       learn(); for (const id of fix) save('games', id); if (fix.length) render(true);
     } catch (e) { console.error('tavolo', e); }
     return r;

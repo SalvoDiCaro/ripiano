@@ -570,6 +570,22 @@
   setInterval(() => { if (Object.values(S.shows).some(x => x.est)) autoRefresh(); }, 60000); // dopo un'importazione, senza dover riaprire
   document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(autoRefresh, 3000); });
 
+  // Scheda di una serie non ancora vostra: il conteggio del catalogo si verifica su TVmaze (due richieste, poi vale una settimana)
+  const contiQ = new Set();
+  async function conta(tt) {
+    const c = CONTI[tt]; if (!/^tt\d+$/.test(tt) || contiQ.has(tt) || (c && Date.now() - c[3] < 7 * 864e5)) return; contiQ.add(tt);
+    try {
+      const get = async u => { const r = await fetch(TVM + u, { headers: { Accept: 'application/json' } }); if (!r.ok) throw r.status; return r.json(); };
+      const s = await get('/lookup/shows?imdb=' + tt); if (!s || !s.id) return;
+      const t = today(), l = (await get('/shows/' + s.id + '/episodes')).filter(e => e && e.season > 0 && e.airdate && e.airdate <= t); if (!l.length) return;
+      CONTI[tt] = [new Set(l.map(e => e.season)).size, l.length, s.status === 'Ended' ? 0 : 1, Date.now()];
+      const k = Object.keys(CONTI); if (k.length > 400) k.sort((a, b) => CONTI[a][3] - CONTI[b][3]).slice(0, 100).forEach(x => delete CONTI[x]);
+      try { localStorage.setItem('ripiano.conti', JSON.stringify(CONTI)); } catch (e) {}
+      if (sheet && sheet.type === 'scat' && String(sheet.id) === tt) renderSheet();
+    } catch (e) { setTimeout(() => contiQ.delete(tt), 60000); }
+  }
+  if (SHEETS.scat) { const scat0 = SHEETS.scat; SHEETS.scat = body => { scat0(body); if (sheet && sheet.type === 'scat') conta(String(sheet.id)); }; }
+
   window.Standalone = { lookup, full, version: 1 };
   if (typeof SHEETS !== 'undefined') SHEETS.dati = sheetDati;
   // l'indicatore di sincronizzazione diventa il pulsante della copia dei dati

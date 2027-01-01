@@ -77,7 +77,7 @@
       const film = kind === 'films', f = { q: '', cast: '', g: 0, gAll: false, min: 7.5, v0: 0, v1: 0, y0: 0, y1: new Date().getFullYear(), d0: film ? 1 : 0, d1: film ? cfg.time : 0, st: -1, s0: 0, s1: 0, prov: 0, unseen: true, wish: false, sort: 'w' };
       let rows = [];
       for (const v0 of [60000, 10000, 1000]) { f.v0 = v0; rows = Scopri.query(kind, f, 160).rows; if (rows.length >= 30) break; }
-      return rows.map(i => c.rows[i]).filter(r => !(film && S.films[r.id] && S.films[r.id].wish)).map(r => ({ k: kind + ':' + r.id, id: r.id, t: r.name, alt: r.alt || '', y: r.year || null, g: r.g || 0, avg: r.avg || 0, m: film ? r.mins || 0 : 0, sea: film ? 0 : r.seasons || 0 }));
+      return rows.map(i => c.rows[i]).filter(r => !(film && S.films[r.id] && S.films[r.id].wish)).map(r => ({ k: kind + ':' + r.id, id: r.id, t: r.name, alt: r.alt || '', y: r.year || null, g: r.g || 0, avg: r.avg || 0, m: film ? r.mins || 0 : 0, sea: film ? 0 : seriesNow(r).seasons || 0 }));
     }
     function extra(n, skip) {
       const lists = need(cfg.what).map(k => shuffle(top(k).filter(x => !skip.has(x.k)))), out = [];

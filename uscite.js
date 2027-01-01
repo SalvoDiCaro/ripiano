@@ -308,7 +308,7 @@
 
     const itemTv = own => r => { const s = own(r); return { key: 'us' + r.id + '-' + r.s, x: r, own: !!s, tag: tagTv(r), neu: r.neu, title: s ? s.title : r.n, sub: [r.net, TY[r.ty]].filter(Boolean).join(' · '), cov: () => poster(cover(r.n, r.y), r.img), open: () => openTv(r),
       side: () => s ? statePill(showStatus(s)) : h('button', { class: 'own', type: 'button', disabled: !!ADD[r.id], 'aria-label': 'Aggiungi a quelle da vedere ' + r.n, onclick: () => addTv(r) }, ADD[r.id] ? '…' : 'Da vedere') }; };
-    const itemFilm = x => { const m = S.films[x.id]; return { key: 'us' + x.id, x, own: !!m && (m.wish || m.own), tag: '', title: m ? m.name : x.n, sub: cap([x.alt && x.alt !== (m ? m.name : x.n) ? x.alt : '', paese(x.c)].filter(Boolean).join(' · ')), it: x.c === 'Q38', cov: () => cover(x.n, x.d.slice(0, 4), false, 'films:' + x.id), open: () => openFilm(x),
+    const itemFilm = x => { const m = S.films[x.id]; return { key: 'us' + x.id, x, own: !!m && (m.wish || m.own), tag: '', title: m ? m.name : x.n, sub: cap([x.alt && x.alt !== (m ? m.name : x.n) ? x.alt : '', paese(x.c) + (x.c === 'Q38' || !PAESE[x.c] ? '' : ' (Italia: da definire)')].filter(Boolean).join(' · ')), it: x.c === 'Q38', cov: () => cover(x.n, x.d.slice(0, 4), false, 'films:' + x.id), open: () => openFilm(x),
       side: () => m && m.own ? h('span', { class: 'pill ok' }, '✓ Visto') : fx(h('button', { class: 'own', type: 'button', 'aria-pressed': m && m.wish ? 'true' : 'false', 'aria-label': (m && m.wish ? 'Togli da quelli da vedere ' : 'Aggiungi a quelli da vedere ') + x.n, onclick: () => wishFilm(x) }, m && m.wish ? '✓ Da vedere' : 'Da vedere'), 'wish:films:' + x.id, 'fx-on', 'fx-off') }; };
     function card(i, t) {
       const x = i.x, n = days(t, x.d), past = x.b < t;

@@ -892,16 +892,16 @@ function epDate(s, i) {
     let next = null; for (let j = i + 1; j < s.eps && !next; j++) next = s.dates[j] || null;
     if (next) return { date: next, approx: true };
     let last = null; for (let j = i - 1; j >= 0 && !last; j--) last = s.dates[j] || null;
-    if (s.end && (!last || s.end > last)) return { date: s.end, approx: true };
+    if (s.end && (!last || s.end > last)) return { date: s.end, approx: i < s.eps - 1 };
     if (!last && s.start) return { date: s.start, approx: i > 0 };
     return { date: null, tba: true };
   }
   if (s.start && s.end && s.eps > 1) {
     if (s.start >= s.end) return { date: s.start };
-    return { date: addDays(s.start, Math.round(days(s.start, s.end) * i / (s.eps - 1))), approx: true };
+    return { date: addDays(s.start, Math.round(days(s.start, s.end) * i / (s.eps - 1))), approx: i > 0 && i < s.eps - 1 }; // primo e ultimo giorno della stagione sono date vere, stimati solo quelli in mezzo
   }
   if (s.start) return i === 0 ? { date: s.start } : { date: addDays(s.start, 7 * i), approx: true };
-  if (s.end) return { date: s.end, approx: true };
+  if (s.end) return { date: s.end, approx: i < s.eps - 1 };
   return { date: null, tba: !!s.tba };
 }
 function epList(show) {
@@ -916,6 +916,16 @@ function epList(show) {
   return out;
 }
 function pctOf(seen, total) { if (!total || !seen) return 0; const p = Math.round(100 * seen / total); return seen < total ? Math.min(99, Math.max(1, p)) : 100; }
+// Stagioni ed episodi di una serie del catalogo. Il catalogo è una fotografia e resta indietro (Dark Matter: 1 stagione quando erano già 2):
+// se la serie è tra le vostre valgono i suoi episodi usciti, altrimenti il conteggio chiesto a TVmaze aprendo la scheda (CONTI, da standalone.js).
+const CONTI = (() => { try { const o = JSON.parse(localStorage.getItem('ripiano.conti') || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } })();
+let ownTT = null;
+function ownByTT(tt) { if (!ownTT) { ownTT = new Map(); for (const s of Object.values(S.shows)) if (/^tt\d+$/.test(s.imdb || '')) ownTT.set(s.imdb, s); setTimeout(() => { ownTT = null; }, 300); } return ownTT.get(tt) || null; }
+function seriesNow(r, own) {
+  own = own || ownByTT(r.id);
+  if (own && !own.est && !own.manual) { const l = epList(own).filter(e => e.aired); if (l.length) return { seasons: new Set(l.map(e => e.s)).size, eps: l.length, st: own.status === 'ended' ? 0 : own.status === 'upcoming' ? 2 : 1 }; }
+  const c = CONTI[r.id]; return Array.isArray(c) && c[0] > 0 ? { seasons: c[0], eps: c[1], st: c[2] } : r;
+}
 const SMC = new WeakMap(); // riassunto per serie: si ricalcola solo se cambiano visti, stagioni, stato o giorno. Chi lo riceve non lo modifica
 function summary(show) {
   const t = today(), m = SMC.get(show);
@@ -1873,7 +1883,7 @@ function drawSugg() {
     const r = c.rows[i];
     const cov = window.Scopri && Scopri.cover ? Scopri.cover(r.name, r.year, r.g || 0, false, 'series:' + r.id) : null;
     return nw.mark(h('button', { class: 'card' + (cov ? ' sc-card' : ''), onclick: () => { inp.value = r.name; sheet.typed = r.name; sheet.run(r.name, r); } }, cov, h('span', { class: 'main' }, h('span', { class: 't' }, r.name),
-      h('span', { class: 'm num' }, [r.alt || null, r.year || null, r.seasons ? r.seasons + (r.seasons === 1 ? ' stagione' : ' stagioni') + (r.eps ? ' · ' + r.eps + ' episodi' : '') : null, ['Conclusa', 'In corso', 'In arrivo', null][r.st]].filter(Boolean).join(' · ')))), r.id);
+      h('span', { class: 'm num' }, [r.alt || null, r.year || null, (v => v.seasons ? v.seasons + (v.seasons === 1 ? ' stagione' : ' stagioni') + (v.eps ? ' · ' + v.eps + ' episodi' : '') : null)(seriesNow(r)), ['Conclusa', 'In corso', 'In arrivo', null][seriesNow(r).st]].filter(Boolean).join(' · ')))), r.id);
   })), h('p', { class: 'note' }, 'Tocca una serie per recuperare episodi e date. Catalogo IMDb del 27 dicembre 2026. Se non la trovi, tocca Cerca.'));
   suggIds = nw.now;
 }

@@ -392,7 +392,7 @@
           const q = pick(o), r = q.r, alt = o.kind === 'series' && q.d && q.d.orig && q.d.orig !== nm ? q.d.orig : r && r.alt && r.alt !== nm ? r.alt : r && r.name !== nm && o.own ? r.name : '';
           t.replaceChildren(...hl(nm, st.toks, fz));
           const v = via(o.kind, q.i, [nm, alt], fz), bits = [alt ? h('span', {}, hl(alt, st.toks, fz)) : null, v ? h('span', { class: 'ce-via' }, 'anche «', hl(v, st.toks, fz), '»') : null, yr];
-          if (r && o.kind === 'series') bits.push(r.seasons ? r.seasons + (r.seasons === 1 ? ' stagione' : ' stagioni') : null, r.avg ? 'IMDb ' + dec(r.avg) : null);
+          if (r && o.kind === 'series') bits.push((v => v.seasons ? v.seasons + (v.seasons === 1 ? ' stagione' : ' stagioni') : null)(seriesNow(r, o.own ? S.shows[o.id] : null)), r.avg ? 'IMDb ' + dec(r.avg) : null);
           else if (r) bits.push(o.kind === 'games' ? 'n. ' + num(r.rank) + ' BGG' : r.avg ? 'IMDb ' + dec(r.avg) : null);
           else if (o.own && /^c/.test(o.id)) bits.push('aggiunto a mano');
           if (fz && !o.own) bits.unshift(K[o.kind].lab); // gruppo misto: si dice che cos'è

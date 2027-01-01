@@ -361,7 +361,7 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
   // ---------- vista Scopri ----------
   const UI = {};
   const kvotes = n => n >= 1e6 ? dec((n / 1e6).toFixed(1)) + ' mln' : n >= 1e4 ? Math.round(n / 1e3) + ' mila' : num(n);
-  const stagioni = r => r.seasons ? r.seasons + (r.seasons === 1 ? ' stagione' : ' stagioni') : null;
+  const stagioni = (r, own) => { r = seriesNow(r, own); return r.seasons ? r.seasons + (r.seasons === 1 ? ' stagione' : ' stagioni') : null; };
   function applyQuick(kind, key) {
     const q = QUICK[kind].find(x => x[0] === key); if (!q) return;
     const f = F[kind], keep = { open: f.open };
@@ -458,7 +458,7 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
     const card = i => {
       const r = CAT[kind].rows[i], mine = isF ? (S.films[r.id] || {}) : {}, saved = !isF && !!SW[r.id], followed = !isF && mineS[i];
       const open = () => openSheet(isF ? { type: 'item', tab: 'film', id: r.id, name: r.name, year: r.year } : { type: 'scat', id: r.id });
-      const l1 = isF ? [r.alt || null, r.year || null, r.mins ? r.mins + ' min' : null] : [r.alt || null, r.year || null, stagioni(r), ['Conclusa', 'In corso', 'In arrivo', null][r.st]];
+      const l1 = isF ? [r.alt || null, r.year || null, r.mins ? r.mins + ' min' : null] : [r.alt || null, r.year || null, stagioni(r), ['Conclusa', 'In corso', 'In arrivo', null][seriesNow(r).st]];
       const pv = isF ? [] : bits(r.prov, PROVIDERS);
       return h('div', { class: 'card sc-card' }, cover(r.name, r.year, r.g, false, kind + ':' + r.id),
         h('button', { class: 'main', 'data-k': 'open-' + r.id, onclick: open, 'aria-label': 'Apri ' + r.name },
@@ -557,15 +557,16 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
 
   // ---------- informazioni del catalogo nella scheda ----------
   // mini: nella scheda di una serie seguita la copertina è piccola e i dati stanno su due righe, così gli episodi restano in prima schermata
-  function hero(body, kind, r, title, year, mini, art) {
+  function hero(body, kind, r, title, year, mini, art, own) {
     const isF = kind === 'films';
     const facts = [];
     if (r) {
       if (r.avg) facts.push(h('div', { class: 'sc-score' }, h('b', { class: 'num' }, dec(r.avg)), h('span', {}, 'IMDb', h('br'), h('span', { class: 'num' }, num(r.users) + ' voti'))));
       const line = isF ? [r.year || null, r.mins ? (r.mins >= 60 ? Math.floor(r.mins / 60) + ' h ' + (r.mins % 60 ? (r.mins % 60) + ' min' : '') : r.mins + ' min') : null]
-        : [r.year || null, ['Conclusa', 'In corso', 'In arrivo', null][r.st]];
+        : [r.year || null, ['Conclusa', 'In corso', 'In arrivo', null][seriesNow(r, own).st]];
       if (!mini && line.filter(Boolean).length) facts.push(h('div', { class: 'sc-fact num' }, line.filter(Boolean).join(' · ')));
-      if (!isF && r.seasons) facts.push(h('div', { class: 'sc-fact num' }, stagioni(r) + (r.eps ? ' · ' + r.eps + ' episodi' : '')));
+      const now = isF ? null : seriesNow(r, own);
+      if (now && now.seasons) facts.push(h('div', { class: 'sc-fact num' }, stagioni(r, own) + (now.eps ? ' · ' + now.eps + (now.eps === 1 ? ' episodio' : ' episodi') : '')));
       if (r.alt && r.alt !== title) facts.push(h('div', { class: 'sc-fact' }, r.alt));
     } else if (year) facts.push(h('div', { class: 'sc-fact num' }, year));
     const box = h('div', { class: 'sc-hero' + (mini ? ' mini' : '') }, fx(cover(title, year, r ? r.g : 0, !mini, art || (r ? kind + ':' + r.id : '')), mini ? '' : 'sheet', 'fx-cov'), h('div', { class: 'sc-facts' }, facts));
@@ -719,7 +720,7 @@ if (typeof window.fxNums !== 'function') window.fxNums = (root, m, dur) => {
     const c = loadCat('series', onCatShow);
     const i = c.rows ? findSeries(show) : -1, r = i >= 0 ? c.rows[i] : null;
     if (c.rows) { catOn('series', MORE.series); shown = [show.id, i]; }
-    hero(body, 'series', r, show.title, show.year, true, 'show:' + show.id);
+    hero(body, 'series', r, show.title, show.year, true, 'show:' + show.id, show);
     catBlock(body, 'series', r, hasFull(show.id) || (r && hasFull(r.id)));
     if (r) body.append(h('a', { href: 'https://www.imdb.com/title/' + r.id + '/', target: '_blank', rel: 'noopener' }, 'Apri la scheda su IMDb'));
     fullBlock(body, show.id, { kind: 'series', name: show.orig || show.title, alt: show.orig && show.orig !== show.title ? show.title : (r ? r.alt : ''), year: show.year || (r && r.year), imdb: r ? r.id : '' });
